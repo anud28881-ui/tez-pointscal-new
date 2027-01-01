@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "253096116304",
+    "project_id": "anudeep-apk",
+    "storage_bucket": "anudeep-apk.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:253096116304:android:5f351f807e397565da5155",
+        "android_client_info": {
+          "package_name": "com.anudeep.anudeep"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD3pw_DuHWIfPEbTj5sj9D5syZXsev35pE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,3 +1,4 @@
+
 name: ANUDEEP Android APK
 
 on:
@@ -28,6 +29,39 @@ jobs:
 
       - name: Generate Android platform
         run: flutter create --platforms=android --project-name anudeep --org com.anudeep .
+
+      - name: Configure Firebase Android
+        run: |
+          cp firebase/google-services.json android/app/google-services.json
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          settings = Path("android/settings.gradle.kts")
+          app = Path("android/app/build.gradle.kts")
+
+          s = settings.read_text()
+          marker = 'id("com.google.gms.google-services") version "4.4.2" apply false'
+          if marker not in s:
+              s = s.replace(
+                  'plugins {',
+                  'plugins {\n    ' + marker,
+                  1
+              )
+          settings.write_text(s)
+
+          a = app.read_text()
+          plugin = 'id("com.google.gms.google-services")'
+          if plugin not in a:
+              a = a.replace(
+                  'plugins {',
+                  'plugins {\n    ' + plugin,
+                  1
+              )
+          app.write_text(a)
+
+          print("Firebase Android configuration completed.")
+          PY
 
       - name: Get dependencies
         run: flutter pub get
