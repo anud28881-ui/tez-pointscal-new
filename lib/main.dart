@@ -1,16 +1,17 @@
-import 'package:firebase_core/firebase_core.dart';
-import 'auth_screen.dart';
-import 'dart:io';
-import 'storage_service.dart';
-import 'package:flutter/material.dart';
 
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+
+import 'auth_screen.dart';
+import 'storage_service.dart';
 import 'scoring_engine.dart';
 import 'app_appearance.dart';
 import 'customize_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
   await Firebase.initializeApp();
 
   runApp(const TezPointScalApp());
@@ -21,16 +22,9 @@ class TezPointScalApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading) {
-  return const Scaffold(
-    body: Center(
-      child: CircularProgressIndicator(),
-      ),
-    );
-   }
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'TEZ POINTSCAL',
+      title: 'ANUDEEP',
       theme: ThemeData(
         brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF090E18),
@@ -57,38 +51,49 @@ class _ManualCalculatorScreenState
   final AppAppearance appearance = AppAppearance();
 
   ScoringConfig config = ScoringConfig();
-bool isLoading = true;
 
-@override
-void initState() {
-  super.initState();
-  loadSavedData();
-}
+  bool isLoading = true;
 
-Future<void> loadSavedData() async {
-  final savedResults = await StorageService.loadResults();
-  final savedConfig = await StorageService.loadConfig();
-
-  if (!mounted) return;
-
-  setState(() {
-    results
-      ..clear()
-      ..addAll(savedResults);
-
-    config = savedConfig;
-    isLoading = false;
-  });
-}
-
-Future<void> saveAppData() async {
-  await StorageService.saveResults(results);
-  await StorageService.saveConfig(config);
-}
   @override
   void initState() {
     super.initState();
+    loadSavedData();
     appearance.load();
+  }
+
+  Future<void> loadSavedData() async {
+    try {
+      final savedResults = await StorageService.loadResults();
+      final savedConfig = await StorageService.loadConfig();
+
+      if (!mounted) return;
+
+      setState(() {
+        results
+          ..clear()
+          ..addAll(savedResults);
+
+        config = savedConfig;
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not restore saved tournament data.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> saveAppData() async {
+    await StorageService.saveResults(results);
+    await StorageService.saveConfig(config);
   }
 
   @override
@@ -168,8 +173,9 @@ Future<void> saveAppData() async {
               ),
               actions: [
                 TextButton(
-                  onPressed: () =>
-                      Navigator.pop(dialogContext),
+                  onPressed: () {
+                    Navigator.pop(dialogContext);
+                  },
                   child: const Text('Cancel'),
                 ),
                 FilledButton(
@@ -212,16 +218,13 @@ Future<void> saveAppData() async {
     nameController.dispose();
     killsController.dispose();
 
+    if (result != null) {
       setState(() {
-    results.add(result);
-  });
-}if (result != null) {
-  setState(() {
-    results.add(result);
-     });
+        results.add(result);
+      });
 
-  await saveAppData();
-     }
+      await saveAppData();
+    }
   }
 
   Future<void> editScoringRules() async {
@@ -268,12 +271,13 @@ Future<void> saveAppData() async {
           ),
           actions: [
             TextButton(
-              onPressed: () =>
-                  Navigator.pop(dialogContext),
+              onPressed: () {
+                Navigator.pop(dialogContext);
+              },
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () {
+              onPressed: () async {
                 final killPoint =
                     int.tryParse(killController.text.trim());
 
@@ -296,16 +300,7 @@ Future<void> saveAppData() async {
                   return;
                 }
 
-                  config = ScoringConfig(
-    killPoint: killPoint,
-    placementPoints: {
-      for (int i = 0; i < 10; i++)
-        i + 1: points[i]!,
-    },
-  );
-});
-
-Navigator.pop(dialogContext);setState(() {
+                setState(() {
                   config = ScoringConfig(
                     killPoint: killPoint,
                     placementPoints: {
@@ -314,8 +309,12 @@ Navigator.pop(dialogContext);setState(() {
                     },
                   );
                 });
-                saveAppData();
-                Navigator.pop(dialogContext);
+
+                await saveAppData();
+
+                if (dialogContext.mounted) {
+                  Navigator.pop(dialogContext);
+                }
               },
               child: const Text('Save Rules'),
             ),
@@ -343,7 +342,7 @@ Navigator.pop(dialogContext);setState(() {
             ),
           ),
         Text(
-          'TEZ ESPORTS PRESENTS',
+          'ANUDEEP ESPORTS PRESENTS',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: Color(appearance.textColor),
@@ -445,7 +444,6 @@ Navigator.pop(dialogContext);setState(() {
       child: Column(
         children: [
           buildTournamentHeader(),
-
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Column(
@@ -463,9 +461,7 @@ Navigator.pop(dialogContext);setState(() {
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 3),
-
                 ...List.generate(rowCount, (index) {
                   final hasTeam = index < standings.length;
                   final team =
@@ -555,14 +551,12 @@ Navigator.pop(dialogContext);setState(() {
                 Icons.delete_outline,
                 color: Colors.redAccent,
               ),
-                setState(() {
-    results.removeAt(index);
-  });
-},onPressed: () {
+              onPressed: () async {
                 setState(() {
                   results.removeAt(index);
                 });
-                saveAppData();
+
+                await saveAppData();
               },
             ),
           ),
@@ -573,6 +567,15 @@ Navigator.pop(dialogContext);setState(() {
 
   @override
   Widget build(BuildContext context) {
+    if (isLoading) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF090E18),
+        body: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
     final standings =
         ScoringEngine.calculateOverall(results, config);
 
@@ -580,14 +583,12 @@ Navigator.pop(dialogContext);setState(() {
       animation: appearance,
       builder: (context, child) {
         return Scaffold(
-          // App background stays dark.
           backgroundColor: const Color(0xFF090E18),
-
           appBar: AppBar(
             backgroundColor: const Color(0xFF090E18),
             foregroundColor: Colors.white,
             title: const Text(
-              'TEZ POINTSCAL',
+              'ANUDEEP',
               style: TextStyle(
                 fontWeight: FontWeight.bold,
               ),
@@ -605,21 +606,16 @@ Navigator.pop(dialogContext);setState(() {
               ),
             ],
           ),
-
           floatingActionButton: FloatingActionButton.extended(
             onPressed: addResult,
             icon: const Icon(Icons.add),
             label: const Text('Add Result'),
           ),
-
           body: ListView(
             padding: const EdgeInsets.all(12),
             children: [
-              // Only this widget receives the uploaded image.
               buildLeaderboard(standings),
-
               const SizedBox(height: 22),
-
               const Text(
                 'SCORING SETTINGS',
                 style: TextStyle(
@@ -628,9 +624,7 @@ Navigator.pop(dialogContext);setState(() {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-
               const SizedBox(height: 8),
-
               Wrap(
                 spacing: 8,
                 children: [
@@ -650,9 +644,7 @@ Navigator.pop(dialogContext);setState(() {
                   ),
                 ],
               ),
-
               const SizedBox(height: 22),
-
               const Text(
                 'MATCH HISTORY',
                 style: TextStyle(
@@ -661,11 +653,8 @@ Navigator.pop(dialogContext);setState(() {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-
               const SizedBox(height: 8),
-
               buildMatchHistory(),
-
               const SizedBox(height: 90),
             ],
           ),
