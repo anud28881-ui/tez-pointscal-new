@@ -6,6 +6,7 @@ import 'package:firebase_core/firebase_core.dart';
 
 import 'auth_screen.dart';
 import 'storage_service.dart';
+import 'cloud_storage_service.dart';
 import 'scoring_engine.dart';
 import 'app_appearance.dart';
 import 'customize_screen.dart';
@@ -61,22 +62,69 @@ class _ManualCalculatorScreenState
     appearance.load();
   }
 
+  // LOAD LOCAL DATA AND RESTORE CLOUD DATA
   Future<void> loadSavedData() async {
     try {
-      final savedResults = await StorageService.loadResults();
-      final savedConfig = await StorageService.loadConfig();
+      // Load local data first.
+      final localResults =
+          await StorageService.loadResults();
+
+      final localConfig =
+          await StorageService.loadConfig();
+
+      List<MatchResult> finalResults = localResults;
+      ScoringConfig finalConfig = localConfig;
+
+      // Try Firebase cloud restore.
+      try {
+        final cloudResults =
+            await CloudStorageService.loadResults();
+
+        final cloudConfig =
+            await CloudStorageService.loadConfig();
+
+        // Cloud data takes priority when it exists.
+        if (cloudResults != null) {
+          finalResults = cloudResults;
+        }
+
+        if (cloudConfig != null) {
+          finalConfig = cloudConfig;
+        }
+
+        // Upload local data if cloud backup does not exist.
+        if (cloudResults == null) {
+          await CloudStorageService.saveResults(localResults);
+        }
+
+        if (cloudConfig == null) {
+          await CloudStorageService.saveConfig(localConfig);
+        }
+
+        // Save restored data locally.
+        await StorageService.saveResults(finalResults);
+        await StorageService.saveConfig(finalConfig);
+
+        debugPrint('ANUDEEP cloud restore completed.');
+      } catch (cloudError) {
+        debugPrint(
+          'ANUDEEP cloud restore unavailable: $cloudError',
+        );
+      }
 
       if (!mounted) return;
 
       setState(() {
         results
           ..clear()
-          ..addAll(savedResults);
+          ..addAll(finalResults);
 
-        config = savedConfig;
+        config = finalConfig;
         isLoading = false;
       });
     } catch (e) {
+      debugPrint('Local restore error: $e');
+
       if (!mounted) return;
 
       setState(() {
@@ -85,15 +133,41 @@ class _ManualCalculatorScreenState
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Could not restore saved tournament data.'),
+          content: Text(
+            'Could not restore saved tournament data.',
+          ),
         ),
       );
     }
   }
 
+  // SAVE LOCALLY FIRST, THEN BACK UP TO FIREBASE
   Future<void> saveAppData() async {
+    // Local storage is always saved first.
     await StorageService.saveResults(results);
     await StorageService.saveConfig(config);
+
+    // Cloud backup.
+    try {
+      await CloudStorageService.saveResults(results);
+      await CloudStorageService.saveConfig(config);
+
+      debugPrint(
+        'ANUDEEP cloud backup successful.',
+      );
+    } catch (e) {
+      debugPrint('Cloud backup failed: $e');
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Saved on this device. Cloud backup unavailable.',
+            ),
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -102,6 +176,7 @@ class _ManualCalculatorScreenState
     super.dispose();
   }
 
+  // OPEN LEADERBOARD CUSTOMIZATION
   Future<void> openCustomization() async {
     await Navigator.push(
       context,
@@ -113,6 +188,7 @@ class _ManualCalculatorScreenState
     );
   }
 
+  // ADD MATCH RESULT
   Future<void> addResult() async {
     final nameController = TextEditingController();
     final killsController = TextEditingController();
@@ -148,7 +224,9 @@ class _ManualCalculatorScreenState
                         50,
                         (index) => DropdownMenuItem(
                           value: index + 1,
-                          child: Text('Position ${index + 1}'),
+                          child: Text(
+                            'Position ${index + 1}',
+                          ),
                         ),
                       ),
                       onChanged: (value) {
@@ -180,14 +258,18 @@ class _ManualCalculatorScreenState
                 ),
                 FilledButton(
                   onPressed: () {
-                    final name = nameController.text.trim();
-                    final kills =
-                        int.tryParse(killsController.text.trim());
+                    final name =
+                        nameController.text.trim();
+
+                    final kills = int.tryParse(
+                      killsController.text.trim(),
+                    );
 
                     if (name.isEmpty ||
                         kills == null ||
                         kills < 0) {
-                      ScaffoldMessenger.of(context).showSnackBar(
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(
                         const SnackBar(
                           content: Text(
                             'Enter a team name and valid kills.',
@@ -227,11 +309,14 @@ class _ManualCalculatorScreenState
     }
   }
 
+  // EDIT SCORING RULES
   Future<void> editScoringRules() async {
-    final killController =
-        TextEditingController(text: config.killPoint.toString());
+    final killController = TextEditingController(
+      text: config.killPoint.toString(),
+    );
 
-    final placementController = TextEditingController(
+    final placementController =
+        TextEditingController(
       text: List.generate(
         10,
         (i) => config.placementPoints[i + 1] ?? 0,
@@ -260,7 +345,8 @@ class _ManualCalculatorScreenState
                   controller: placementController,
                   maxLines: 3,
                   decoration: const InputDecoration(
-                    labelText: 'Placement Points (1st to 10th)',
+                    labelText:
+                        'Placement Points (1st to 10th)',
                     helperText:
                         'Enter 10 numbers separated by commas',
                     border: OutlineInputBorder(),
@@ -278,23 +364,31 @@ class _ManualCalculatorScreenState
             ),
             FilledButton(
               onPressed: () async {
-                final killPoint =
-                    int.tryParse(killController.text.trim());
+                final killPoint = int.tryParse(
+                  killController.text.trim(),
+                );
 
                 final points = placementController.text
                     .split(',')
-                    .map((value) => int.tryParse(value.trim()))
+                    .map(
+                      (value) =>
+                          int.tryParse(value.trim()),
+                    )
                     .toList();
 
                 if (killPoint == null ||
                     killPoint < 0 ||
                     points.length != 10 ||
                     points.any(
-                      (value) => value == null || value < 0,
+                      (value) =>
+                          value == null || value < 0,
                     )) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(
                     const SnackBar(
-                      content: Text('Enter valid scoring values.'),
+                      content: Text(
+                        'Enter valid scoring values.',
+                      ),
                     ),
                   );
                   return;
@@ -327,6 +421,7 @@ class _ManualCalculatorScreenState
     placementController.dispose();
   }
 
+  // TOURNAMENT HEADER
   Widget buildTournamentHeader() {
     final logo = appearance.logoPath;
 
@@ -365,6 +460,7 @@ class _ManualCalculatorScreenState
     );
   }
 
+  // LEADERBOARD TABLE CELL
   Widget tableCell(
     String value,
     double width, {
@@ -377,7 +473,9 @@ class _ManualCalculatorScreenState
       width: width,
       height: height,
       alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 4,
+      ),
       decoration: BoxDecoration(
         color: background,
         border: Border.all(
@@ -391,16 +489,21 @@ class _ManualCalculatorScreenState
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          color: foreground ?? Color(appearance.textColor),
+          color: foreground ??
+              Color(appearance.textColor),
           fontSize: 12,
-          fontWeight:
-              bold ? FontWeight.w900 : FontWeight.w600,
+          fontWeight: bold
+              ? FontWeight.w900
+              : FontWeight.w600,
         ),
       ),
     );
   }
 
-  Widget buildLeaderboard(List<TeamStanding> standings) {
+  // LEADERBOARD
+  Widget buildLeaderboard(
+    List<TeamStanding> standings,
+  ) {
     const widths = [
       55.0,
       150.0,
@@ -420,9 +523,11 @@ class _ManualCalculatorScreenState
     final rowCount =
         standings.length < 12 ? 12 : standings.length;
 
-    final backgroundPath = appearance.tableBackgroundPath;
+    final backgroundPath =
+        appearance.tableBackgroundPath;
 
-    final hasBackground = backgroundPath != null &&
+    final hasBackground =
+        backgroundPath != null &&
         File(backgroundPath).existsSync();
 
     return Container(
@@ -432,7 +537,9 @@ class _ManualCalculatorScreenState
         color: Color(appearance.tableBaseColor),
         image: hasBackground
             ? DecorationImage(
-                image: FileImage(File(backgroundPath)),
+                image: FileImage(
+                  File(backgroundPath),
+                ),
                 fit: BoxFit.cover,
               )
             : null,
@@ -463,16 +570,21 @@ class _ManualCalculatorScreenState
                 ),
                 const SizedBox(height: 3),
                 ...List.generate(rowCount, (index) {
-                  final hasTeam = index < standings.length;
+                  final hasTeam =
+                      index < standings.length;
+
                   final team =
                       hasTeam ? standings[index] : null;
 
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 3),
+                    padding:
+                        const EdgeInsets.only(bottom: 3),
                     child: Row(
                       children: [
                         tableCell(
-                          (index + 1).toString().padLeft(2, '0'),
+                          (index + 1)
+                              .toString()
+                              .padLeft(2, '0'),
                           widths[0],
                           background:
                               Color(appearance.rowColor)
@@ -497,14 +609,18 @@ class _ManualCalculatorScreenState
                                   .withOpacity(0.88),
                         ),
                         tableCell(
-                          hasTeam ? '${team!.killPoints}' : '—',
+                          hasTeam
+                              ? '${team!.killPoints}'
+                              : '—',
                           widths[3],
                           background:
                               Color(appearance.rowColor)
                                   .withOpacity(0.88),
                         ),
                         tableCell(
-                          hasTeam ? '${team!.totalPoints}' : '—',
+                          hasTeam
+                              ? '${team!.totalPoints}'
+                              : '—',
                           widths[4],
                           background:
                               Color(appearance.accentColor),
@@ -522,49 +638,56 @@ class _ManualCalculatorScreenState
     );
   }
 
+  // MATCH HISTORY
   Widget buildMatchHistory() {
     if (results.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(12),
         child: Text(
           'No match results added yet.',
-          style: TextStyle(color: Colors.white70),
+          style: TextStyle(
+            color: Colors.white70,
+          ),
         ),
       );
     }
 
     return Column(
-      children: List.generate(results.length, (index) {
-        final result = results[index];
+      children: List.generate(
+        results.length,
+        (index) {
+          final result = results[index];
 
-        return Card(
-          color: const Color(0xFF121B2A),
-          child: ListTile(
-            title: Text(result.teamName),
-            subtitle: Text(
-              'Placement: ${result.placement} | '
-              'Kills: ${result.kills} | '
-              'Total: ${result.calculateTotal(config)}',
-            ),
-            trailing: IconButton(
-              icon: const Icon(
-                Icons.delete_outline,
-                color: Colors.redAccent,
+          return Card(
+            color: const Color(0xFF121B2A),
+            child: ListTile(
+              title: Text(result.teamName),
+              subtitle: Text(
+                'Placement: ${result.placement} | '
+                'Kills: ${result.kills} | '
+                'Total: ${result.calculateTotal(config)}',
               ),
-              onPressed: () async {
-                setState(() {
-                  results.removeAt(index);
-                });
+              trailing: IconButton(
+                icon: const Icon(
+                  Icons.delete_outline,
+                  color: Colors.redAccent,
+                ),
+                onPressed: () async {
+                  setState(() {
+                    results.removeAt(index);
+                  });
 
-                await saveAppData();
-              },
+                  await saveAppData();
+                },
+              ),
             ),
-          ),
-        );
-      }),
+          );
+        },
+      ),
     );
   }
 
+  // MAIN SCREEN
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
@@ -577,7 +700,10 @@ class _ManualCalculatorScreenState
     }
 
     final standings =
-        ScoringEngine.calculateOverall(results, config);
+        ScoringEngine.calculateOverall(
+      results,
+      config,
+    );
 
     return AnimatedBuilder(
       animation: appearance,
@@ -585,7 +711,8 @@ class _ManualCalculatorScreenState
         return Scaffold(
           backgroundColor: const Color(0xFF090E18),
           appBar: AppBar(
-            backgroundColor: const Color(0xFF090E18),
+            backgroundColor:
+                const Color(0xFF090E18),
             foregroundColor: Colors.white,
             title: const Text(
               'ANUDEEP',
@@ -596,7 +723,9 @@ class _ManualCalculatorScreenState
             actions: [
               IconButton(
                 onPressed: openCustomization,
-                icon: const Icon(Icons.palette_outlined),
+                icon: const Icon(
+                  Icons.palette_outlined,
+                ),
                 tooltip: 'Customize Leaderboard',
               ),
               IconButton(
@@ -606,7 +735,8 @@ class _ManualCalculatorScreenState
               ),
             ],
           ),
-          floatingActionButton: FloatingActionButton.extended(
+          floatingActionButton:
+              FloatingActionButton.extended(
             onPressed: addResult,
             icon: const Icon(Icons.add),
             label: const Text('Add Result'),
