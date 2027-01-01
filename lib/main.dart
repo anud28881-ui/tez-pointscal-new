@@ -1,7 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'auth_screen.dart';
 import 'dart:io';
-
+import 'storage_service.dart';
 import 'package:flutter/material.dart';
 
 import 'scoring_engine.dart';
@@ -21,6 +21,13 @@ class TezPointScalApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isLoading) {
+  return const Scaffold(
+    body: Center(
+      child: CircularProgressIndicator(),
+      ),
+    );
+   }
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'TEZ POINTSCAL',
@@ -50,7 +57,34 @@ class _ManualCalculatorScreenState
   final AppAppearance appearance = AppAppearance();
 
   ScoringConfig config = ScoringConfig();
+bool isLoading = true;
 
+@override
+void initState() {
+  super.initState();
+  loadSavedData();
+}
+
+Future<void> loadSavedData() async {
+  final savedResults = await StorageService.loadResults();
+  final savedConfig = await StorageService.loadConfig();
+
+  if (!mounted) return;
+
+  setState(() {
+    results
+      ..clear()
+      ..addAll(savedResults);
+
+    config = savedConfig;
+    isLoading = false;
+  });
+}
+
+Future<void> saveAppData() async {
+  await StorageService.saveResults(results);
+  await StorageService.saveConfig(config);
+}
   @override
   void initState() {
     super.initState();
@@ -178,11 +212,16 @@ class _ManualCalculatorScreenState
     nameController.dispose();
     killsController.dispose();
 
-    if (result != null) {
       setState(() {
-        results.add(result);
-      });
-    }
+    results.add(result);
+  });
+}if (result != null) {
+  setState(() {
+    results.add(result);
+     });
+
+  await saveAppData();
+     }
   }
 
   Future<void> editScoringRules() async {
@@ -257,7 +296,16 @@ class _ManualCalculatorScreenState
                   return;
                 }
 
-                setState(() {
+                  config = ScoringConfig(
+    killPoint: killPoint,
+    placementPoints: {
+      for (int i = 0; i < 10; i++)
+        i + 1: points[i]!,
+    },
+  );
+});
+
+Navigator.pop(dialogContext);setState(() {
                   config = ScoringConfig(
                     killPoint: killPoint,
                     placementPoints: {
@@ -266,7 +314,7 @@ class _ManualCalculatorScreenState
                     },
                   );
                 });
-
+                saveAppData();
                 Navigator.pop(dialogContext);
               },
               child: const Text('Save Rules'),
@@ -507,10 +555,14 @@ class _ManualCalculatorScreenState
                 Icons.delete_outline,
                 color: Colors.redAccent,
               ),
-              onPressed: () {
+                setState(() {
+    results.removeAt(index);
+  });
+},onPressed: () {
                 setState(() {
                   results.removeAt(index);
                 });
+                saveAppData();
               },
             ),
           ),
