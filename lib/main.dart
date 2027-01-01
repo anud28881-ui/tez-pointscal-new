@@ -1,4 +1,5 @@
-
+import 'package:firebase_core/firebase_core.dart';
+import 'auth_screen.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,7 +8,11 @@ import 'scoring_engine.dart';
 import 'app_appearance.dart';
 import 'customize_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp();
+
   runApp(const TezPointScalApp());
 }
 
@@ -25,7 +30,7 @@ class TezPointScalApp extends StatelessWidget {
         colorSchemeSeed: const Color(0xFF22D3EE),
         useMaterial3: true,
       ),
-      home: const ManualCalculatorScreen(),
+      home: const AuthGate(),
     );
   }
 }
