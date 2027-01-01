@@ -14,7 +14,6 @@ import 'customize_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
-
   runApp(const TezPointScalApp());
 }
 
@@ -54,6 +53,8 @@ class _ManualCalculatorScreenState
   ScoringConfig config = ScoringConfig();
 
   bool isLoading = true;
+  bool isSaving = false;
+  bool hasUnsavedChanges = false;
 
   @override
   void initState() {
@@ -62,10 +63,9 @@ class _ManualCalculatorScreenState
     appearance.load();
   }
 
-  // LOAD LOCAL DATA AND RESTORE CLOUD DATA
+  // RESTORE DATA WITHOUT AUTOMATICALLY SAVING
   Future<void> loadSavedData() async {
     try {
-      // Load local data first.
       final localResults =
           await StorageService.loadResults();
 
@@ -75,7 +75,6 @@ class _ManualCalculatorScreenState
       List<MatchResult> finalResults = localResults;
       ScoringConfig finalConfig = localConfig;
 
-      // Try Firebase cloud restore.
       try {
         final cloudResults =
             await CloudStorageService.loadResults();
@@ -83,7 +82,6 @@ class _ManualCalculatorScreenState
         final cloudConfig =
             await CloudStorageService.loadConfig();
 
-        // Cloud data takes priority when it exists.
         if (cloudResults != null) {
           finalResults = cloudResults;
         }
@@ -92,24 +90,9 @@ class _ManualCalculatorScreenState
           finalConfig = cloudConfig;
         }
 
-        // Upload local data if cloud backup does not exist.
-        if (cloudResults == null) {
-          await CloudStorageService.saveResults(localResults);
-        }
-
-        if (cloudConfig == null) {
-          await CloudStorageService.saveConfig(localConfig);
-        }
-
-        // Save restored data locally.
-        await StorageService.saveResults(finalResults);
-        await StorageService.saveConfig(finalConfig);
-
         debugPrint('ANUDEEP cloud restore completed.');
-      } catch (cloudError) {
-        debugPrint(
-          'ANUDEEP cloud restore unavailable: $cloudError',
-        );
+      } catch (e) {
+        debugPrint('Cloud restore unavailable: $e');
       }
 
       if (!mounted) return;
@@ -121,9 +104,10 @@ class _ManualCalculatorScreenState
 
         config = finalConfig;
         isLoading = false;
+        hasUnsavedChanges = false;
       });
     } catch (e) {
-      debugPrint('Local restore error: $e');
+      debugPrint('Data restore error: $e');
 
       if (!mounted) return;
 
@@ -133,40 +117,78 @@ class _ManualCalculatorScreenState
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Could not restore saved tournament data.',
-          ),
+          content: Text('Could not restore saved data.'),
         ),
       );
     }
   }
 
-  // SAVE LOCALLY FIRST, THEN BACK UP TO FIREBASE
+  // MANUAL SAVE: LOCAL STORAGE + FIREBASE
   Future<void> saveAppData() async {
-    // Local storage is always saved first.
-    await StorageService.saveResults(results);
-    await StorageService.saveConfig(config);
+    if (isSaving) return;
 
-    // Cloud backup.
+    setState(() {
+      isSaving = true;
+    });
+
     try {
-      await CloudStorageService.saveResults(results);
-      await CloudStorageService.saveConfig(config);
+      // Save locally first.
+      await StorageService.saveResults(results);
+      await StorageService.saveConfig(config);
 
-      debugPrint(
-        'ANUDEEP cloud backup successful.',
-      );
-    } catch (e) {
-      debugPrint('Cloud backup failed: $e');
+      // Then save to Firebase.
+      try {
+        await CloudStorageService.saveResults(results);
+        await CloudStorageService.saveConfig(config);
 
-      if (mounted) {
+        if (!mounted) return;
+
+        setState(() {
+          hasUnsavedChanges = false;
+          isSaving = false;
+        });
+
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Saved on this device. Cloud backup unavailable.',
+              'ANUDEEP: Data saved locally and to cloud!',
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } catch (cloudError) {
+        debugPrint('Cloud backup failed: $cloudError');
+
+        if (!mounted) return;
+
+        setState(() {
+          isSaving = false;
+          hasUnsavedChanges = true;
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Saved on device, but cloud backup failed. '
+              'Press SAVE to retry.',
             ),
           ),
         );
       }
+    } catch (e) {
+      debugPrint('Local save failed: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        isSaving = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not save data. Please try again.'),
+        ),
+      );
     }
   }
 
@@ -176,7 +198,7 @@ class _ManualCalculatorScreenState
     super.dispose();
   }
 
-  // OPEN LEADERBOARD CUSTOMIZATION
+  // OPEN CUSTOMIZATION
   Future<void> openCustomization() async {
     await Navigator.push(
       context,
@@ -258,8 +280,7 @@ class _ManualCalculatorScreenState
                 ),
                 FilledButton(
                   onPressed: () {
-                    final name =
-                        nameController.text.trim();
+                    final name = nameController.text.trim();
 
                     final kills = int.tryParse(
                       killsController.text.trim(),
@@ -268,8 +289,7 @@ class _ManualCalculatorScreenState
                     if (name.isEmpty ||
                         kills == null ||
                         kills < 0) {
-                      ScaffoldMessenger.of(context)
-                          .showSnackBar(
+                      ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text(
                             'Enter a team name and valid kills.',
@@ -303,9 +323,8 @@ class _ManualCalculatorScreenState
     if (result != null) {
       setState(() {
         results.add(result);
+        hasUnsavedChanges = true;
       });
-
-      await saveAppData();
     }
   }
 
@@ -315,8 +334,7 @@ class _ManualCalculatorScreenState
       text: config.killPoint.toString(),
     );
 
-    final placementController =
-        TextEditingController(
+    final placementController = TextEditingController(
       text: List.generate(
         10,
         (i) => config.placementPoints[i + 1] ?? 0,
@@ -345,8 +363,7 @@ class _ManualCalculatorScreenState
                   controller: placementController,
                   maxLines: 3,
                   decoration: const InputDecoration(
-                    labelText:
-                        'Placement Points (1st to 10th)',
+                    labelText: 'Placement Points (1st to 10th)',
                     helperText:
                         'Enter 10 numbers separated by commas',
                     border: OutlineInputBorder(),
@@ -363,7 +380,7 @@ class _ManualCalculatorScreenState
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () async {
+              onPressed: () {
                 final killPoint = int.tryParse(
                   killController.text.trim(),
                 );
@@ -383,8 +400,7 @@ class _ManualCalculatorScreenState
                       (value) =>
                           value == null || value < 0,
                     )) {
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(
+                  ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text(
                         'Enter valid scoring values.',
@@ -402,15 +418,13 @@ class _ManualCalculatorScreenState
                         i + 1: points[i]!,
                     },
                   );
+
+                  hasUnsavedChanges = true;
                 });
 
-                await saveAppData();
-
-                if (dialogContext.mounted) {
-                  Navigator.pop(dialogContext);
-                }
+                Navigator.pop(dialogContext);
               },
-              child: const Text('Save Rules'),
+              child: const Text('Apply Rules'),
             ),
           ],
         );
@@ -460,7 +474,7 @@ class _ManualCalculatorScreenState
     );
   }
 
-  // LEADERBOARD TABLE CELL
+  // TABLE CELL
   Widget tableCell(
     String value,
     double width, {
@@ -473,9 +487,7 @@ class _ManualCalculatorScreenState
       width: width,
       height: height,
       alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 4,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
         color: background,
         border: Border.all(
@@ -489,8 +501,7 @@ class _ManualCalculatorScreenState
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          color: foreground ??
-              Color(appearance.textColor),
+          color: foreground ?? Color(appearance.textColor),
           fontSize: 12,
           fontWeight: bold
               ? FontWeight.w900
@@ -501,9 +512,7 @@ class _ManualCalculatorScreenState
   }
 
   // LEADERBOARD
-  Widget buildLeaderboard(
-    List<TeamStanding> standings,
-  ) {
+  Widget buildLeaderboard(List<TeamStanding> standings) {
     const widths = [
       55.0,
       150.0,
@@ -523,11 +532,9 @@ class _ManualCalculatorScreenState
     final rowCount =
         standings.length < 12 ? 12 : standings.length;
 
-    final backgroundPath =
-        appearance.tableBackgroundPath;
+    final backgroundPath = appearance.tableBackgroundPath;
 
-    final hasBackground =
-        backgroundPath != null &&
+    final hasBackground = backgroundPath != null &&
         File(backgroundPath).existsSync();
 
     return Container(
@@ -537,9 +544,7 @@ class _ManualCalculatorScreenState
         color: Color(appearance.tableBaseColor),
         image: hasBackground
             ? DecorationImage(
-                image: FileImage(
-                  File(backgroundPath),
-                ),
+                image: FileImage(File(backgroundPath)),
                 fit: BoxFit.cover,
               )
             : null,
@@ -561,8 +566,7 @@ class _ManualCalculatorScreenState
                     (i) => tableCell(
                       headers[i],
                       widths[i],
-                      background:
-                          Color(appearance.headerColor),
+                      background: Color(appearance.headerColor),
                       bold: true,
                       height: 48,
                     ),
@@ -570,33 +574,25 @@ class _ManualCalculatorScreenState
                 ),
                 const SizedBox(height: 3),
                 ...List.generate(rowCount, (index) {
-                  final hasTeam =
-                      index < standings.length;
-
-                  final team =
-                      hasTeam ? standings[index] : null;
+                  final hasTeam = index < standings.length;
+                  final team = hasTeam ? standings[index] : null;
 
                   return Padding(
-                    padding:
-                        const EdgeInsets.only(bottom: 3),
+                    padding: const EdgeInsets.only(bottom: 3),
                     child: Row(
                       children: [
                         tableCell(
-                          (index + 1)
-                              .toString()
-                              .padLeft(2, '0'),
+                          (index + 1).toString().padLeft(2, '0'),
                           widths[0],
-                          background:
-                              Color(appearance.rowColor)
-                                  .withOpacity(0.88),
+                          background: Color(appearance.rowColor)
+                              .withOpacity(0.88),
                           bold: true,
                         ),
                         tableCell(
                           team?.teamName ?? '—',
                           widths[1],
-                          background:
-                              Color(appearance.rowColor)
-                                  .withOpacity(0.88),
+                          background: Color(appearance.rowColor)
+                              .withOpacity(0.88),
                           bold: true,
                         ),
                         tableCell(
@@ -604,26 +600,19 @@ class _ManualCalculatorScreenState
                               ? '${team!.placementPoints}'
                               : '—',
                           widths[2],
-                          background:
-                              Color(appearance.rowColor)
-                                  .withOpacity(0.88),
+                          background: Color(appearance.rowColor)
+                              .withOpacity(0.88),
                         ),
                         tableCell(
-                          hasTeam
-                              ? '${team!.killPoints}'
-                              : '—',
+                          hasTeam ? '${team!.killPoints}' : '—',
                           widths[3],
-                          background:
-                              Color(appearance.rowColor)
-                                  .withOpacity(0.88),
+                          background: Color(appearance.rowColor)
+                              .withOpacity(0.88),
                         ),
                         tableCell(
-                          hasTeam
-                              ? '${team!.totalPoints}'
-                              : '—',
+                          hasTeam ? '${team!.totalPoints}' : '—',
                           widths[4],
-                          background:
-                              Color(appearance.accentColor),
+                          background: Color(appearance.accentColor),
                           bold: true,
                         ),
                       ],
@@ -645,45 +634,39 @@ class _ManualCalculatorScreenState
         padding: EdgeInsets.all(12),
         child: Text(
           'No match results added yet.',
-          style: TextStyle(
-            color: Colors.white70,
-          ),
+          style: TextStyle(color: Colors.white70),
         ),
       );
     }
 
     return Column(
-      children: List.generate(
-        results.length,
-        (index) {
-          final result = results[index];
+      children: List.generate(results.length, (index) {
+        final result = results[index];
 
-          return Card(
-            color: const Color(0xFF121B2A),
-            child: ListTile(
-              title: Text(result.teamName),
-              subtitle: Text(
-                'Placement: ${result.placement} | '
-                'Kills: ${result.kills} | '
-                'Total: ${result.calculateTotal(config)}',
-              ),
-              trailing: IconButton(
-                icon: const Icon(
-                  Icons.delete_outline,
-                  color: Colors.redAccent,
-                ),
-                onPressed: () async {
-                  setState(() {
-                    results.removeAt(index);
-                  });
-
-                  await saveAppData();
-                },
-              ),
+        return Card(
+          color: const Color(0xFF121B2A),
+          child: ListTile(
+            title: Text(result.teamName),
+            subtitle: Text(
+              'Placement: ${result.placement} | '
+              'Kills: ${result.kills} | '
+              'Total: ${result.calculateTotal(config)}',
             ),
-          );
-        },
-      ),
+            trailing: IconButton(
+              icon: const Icon(
+                Icons.delete_outline,
+                color: Colors.redAccent,
+              ),
+              onPressed: () {
+                setState(() {
+                  results.removeAt(index);
+                  hasUnsavedChanges = true;
+                });
+              },
+            ),
+          ),
+        );
+      }),
     );
   }
 
@@ -699,8 +682,7 @@ class _ManualCalculatorScreenState
       );
     }
 
-    final standings =
-        ScoringEngine.calculateOverall(
+    final standings = ScoringEngine.calculateOverall(
       results,
       config,
     );
@@ -710,22 +692,18 @@ class _ManualCalculatorScreenState
       builder: (context, child) {
         return Scaffold(
           backgroundColor: const Color(0xFF090E18),
+
           appBar: AppBar(
-            backgroundColor:
-                const Color(0xFF090E18),
+            backgroundColor: const Color(0xFF090E18),
             foregroundColor: Colors.white,
             title: const Text(
               'ANUDEEP',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontWeight: FontWeight.bold),
             ),
             actions: [
               IconButton(
                 onPressed: openCustomization,
-                icon: const Icon(
-                  Icons.palette_outlined,
-                ),
+                icon: const Icon(Icons.palette_outlined),
                 tooltip: 'Customize Leaderboard',
               ),
               IconButton(
@@ -735,17 +713,21 @@ class _ManualCalculatorScreenState
               ),
             ],
           ),
-          floatingActionButton:
-              FloatingActionButton.extended(
+
+          floatingActionButton: FloatingActionButton.extended(
             onPressed: addResult,
             icon: const Icon(Icons.add),
             label: const Text('Add Result'),
           ),
+
+          // MAIN CONTENT
           body: ListView(
             padding: const EdgeInsets.all(12),
             children: [
               buildLeaderboard(standings),
+
               const SizedBox(height: 22),
+
               const Text(
                 'SCORING SETTINGS',
                 style: TextStyle(
@@ -754,14 +736,14 @@ class _ManualCalculatorScreenState
                   fontWeight: FontWeight.bold,
                 ),
               ),
+
               const SizedBox(height: 8),
+
               Wrap(
                 spacing: 8,
                 children: [
                   Chip(
-                    label: Text(
-                      'Kill: ${config.killPoint}',
-                    ),
+                    label: Text('Kill: ${config.killPoint}'),
                   ),
                   ...List.generate(
                     10,
@@ -774,7 +756,9 @@ class _ManualCalculatorScreenState
                   ),
                 ],
               ),
+
               const SizedBox(height: 22),
+
               const Text(
                 'MATCH HISTORY',
                 style: TextStyle(
@@ -783,10 +767,79 @@ class _ManualCalculatorScreenState
                   fontWeight: FontWeight.bold,
                 ),
               ),
+
               const SizedBox(height: 8),
+
               buildMatchHistory(),
+
               const SizedBox(height: 90),
             ],
+          ),
+
+          // FIXED BOTTOM SAVE BUTTON
+          bottomNavigationBar: SafeArea(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+              decoration: const BoxDecoration(
+                color: Color(0xFF121B2A),
+                border: Border(
+                  top: BorderSide(
+                    color: Color(0xFF263449),
+                  ),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (hasUnsavedChanges)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        'You have unsaved changes',
+                        style: TextStyle(
+                          color: Colors.orangeAccent,
+                          fontSize: 12,
+                        ),
+                      ),
+                    )
+                  else
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        'All changes saved',
+                        style: TextStyle(
+                          color: Colors.greenAccent,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: FilledButton.icon(
+                      onPressed: isSaving ? null : saveAppData,
+                      icon: isSaving
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Icon(Icons.save),
+                      label: Text(
+                        isSaving ? 'SAVING...' : 'SAVE',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         );
       },
