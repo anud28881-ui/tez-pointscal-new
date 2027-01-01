@@ -7,11 +7,13 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppAppearance extends ChangeNotifier {
-  int backgroundColor = 0xFFF2F2F2;
-  int accentColor = 0xFFD90018;
+  int tableBaseColor = 0xFFFFFFFF;
+  int headerColor = 0xFF080808;
   int rowColor = 0xFF080808;
+  int accentColor = 0xFFD90018;
+  int textColor = 0xFFFFFFFF;
 
-  String? backgroundPath;
+  String? tableBackgroundPath;
   String? logoPath;
 
   final ImagePicker _picker = ImagePicker();
@@ -19,37 +21,47 @@ class AppAppearance extends ChangeNotifier {
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
 
-    backgroundColor =
-        prefs.getInt('backgroundColor') ?? 0xFFF2F2F2;
+    tableBaseColor =
+        prefs.getInt('tableBaseColor') ?? 0xFFFFFFFF;
+    headerColor =
+        prefs.getInt('headerColor') ?? 0xFF080808;
+    rowColor = prefs.getInt('rowColor') ?? 0xFF080808;
     accentColor =
         prefs.getInt('accentColor') ?? 0xFFD90018;
-    rowColor = prefs.getInt('rowColor') ?? 0xFF080808;
+    textColor = prefs.getInt('tableTextColor') ?? 0xFFFFFFFF;
 
-    backgroundPath = prefs.getString('backgroundPath');
+    tableBackgroundPath =
+        prefs.getString('tableBackgroundPath');
     logoPath = prefs.getString('logoPath');
 
     notifyListeners();
   }
 
   Future<void> selectTheme({
-    required int background,
-    required int accent,
+    required int base,
+    required int header,
     required int row,
+    required int accent,
+    required int text,
   }) async {
-    backgroundColor = background;
-    accentColor = accent;
+    tableBaseColor = base;
+    headerColor = header;
     rowColor = row;
+    accentColor = accent;
+    textColor = text;
 
     final prefs = await SharedPreferences.getInstance();
 
-    await prefs.setInt('backgroundColor', background);
-    await prefs.setInt('accentColor', accent);
+    await prefs.setInt('tableBaseColor', base);
+    await prefs.setInt('headerColor', header);
     await prefs.setInt('rowColor', row);
+    await prefs.setInt('accentColor', accent);
+    await prefs.setInt('tableTextColor', text);
 
     notifyListeners();
   }
 
-  Future<void> pickBackground() async {
+  Future<void> pickTableBackground() async {
     await _pickImage(isLogo: false);
   }
 
@@ -68,8 +80,8 @@ class AppAppearance extends ChangeNotifier {
     final directory = await getApplicationDocumentsDirectory();
 
     final fileName = isLogo
-        ? 'tez_custom_logo.jpg'
-        : 'tez_custom_background.jpg';
+        ? 'tez_tournament_logo.jpg'
+        : 'tez_leaderboard_background.jpg';
 
     final savedFile = await File(picked.path).copy(
       '${directory.path}/$fileName',
@@ -81,18 +93,21 @@ class AppAppearance extends ChangeNotifier {
       logoPath = savedFile.path;
       await prefs.setString('logoPath', savedFile.path);
     } else {
-      backgroundPath = savedFile.path;
-      await prefs.setString('backgroundPath', savedFile.path);
+      tableBackgroundPath = savedFile.path;
+      await prefs.setString(
+        'tableBackgroundPath',
+        savedFile.path,
+      );
     }
 
     notifyListeners();
   }
 
-  Future<void> resetBackground() async {
-    backgroundPath = null;
+  Future<void> resetTableBackground() async {
+    tableBackgroundPath = null;
 
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('backgroundPath');
+    await prefs.remove('tableBackgroundPath');
 
     notifyListeners();
   }

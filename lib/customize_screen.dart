@@ -1,5 +1,6 @@
 
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'app_appearance.dart';
 
@@ -13,28 +14,36 @@ class CustomizeScreen extends StatelessWidget {
 
   static const themes = [
     {
-      'name': 'Classic TEZ',
-      'background': 0xFFF2F2F2,
-      'accent': 0xFFD90018,
+      'name': 'TEZ SCRIMS',
+      'base': 0xFFFFFFFF,
+      'header': 0xFF080808,
       'row': 0xFF080808,
+      'accent': 0xFFD90018,
+      'text': 0xFFFFFFFF,
     },
     {
       'name': 'Neon Cyan',
-      'background': 0xFF091421,
-      'accent': 0xFF22D3EE,
+      'base': 0xFF091421,
+      'header': 0xFF061018,
       'row': 0xFF102B3B,
+      'accent': 0xFF22D3EE,
+      'text': 0xFFFFFFFF,
     },
     {
       'name': 'Purple Gaming',
-      'background': 0xFF171020,
-      'accent': 0xFFA855F7,
+      'base': 0xFF171020,
+      'header': 0xFF100A18,
       'row': 0xFF30163C,
+      'accent': 0xFFA855F7,
+      'text': 0xFFFFFFFF,
     },
     {
       'name': 'Red Gaming',
-      'background': 0xFF160C0C,
-      'accent': 0xFFE11D48,
+      'base': 0xFF160C0C,
+      'header': 0xFF100606,
       'row': 0xFF310D0D,
+      'accent': 0xFFE11D48,
+      'text': 0xFFFFFFFF,
     },
   ];
 
@@ -45,24 +54,24 @@ class CustomizeScreen extends StatelessWidget {
       builder: (context, child) {
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Customize App'),
+            title: const Text('Customize Leaderboard'),
           ),
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
               const Text(
-                'CHOOSE YOUR THEME',
+                'LEADERBOARD THEMES',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
 
               ...themes.map((theme) {
                 final selected =
-                    appearance.backgroundColor ==
-                        theme['background'];
+                    appearance.accentColor == theme['accent'] &&
+                    appearance.rowColor == theme['row'];
 
                 return Card(
                   child: ListTile(
@@ -72,7 +81,7 @@ class CustomizeScreen extends StatelessWidget {
                     ),
                     title: Text(theme['name'] as String),
                     subtitle: const Text(
-                      'Leaderboard color combination',
+                      'Changes leaderboard colors only',
                     ),
                     trailing: selected
                         ? const Icon(
@@ -82,10 +91,11 @@ class CustomizeScreen extends StatelessWidget {
                         : const Icon(Icons.chevron_right),
                     onTap: () {
                       appearance.selectTheme(
-                        background:
-                            theme['background'] as int,
-                        accent: theme['accent'] as int,
+                        base: theme['base'] as int,
+                        header: theme['header'] as int,
                         row: theme['row'] as int,
+                        accent: theme['accent'] as int,
+                        text: theme['text'] as int,
                       );
                     },
                   ),
@@ -95,22 +105,26 @@ class CustomizeScreen extends StatelessWidget {
               const SizedBox(height: 24),
 
               const Text(
-                'CUSTOM BACKGROUND',
+                'TABLE BACKGROUND IMAGE',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-
+              const SizedBox(height: 8),
+              const Text(
+                'This image appears behind the leaderboard only. '
+                'It does not change the app background.',
+              ),
               const SizedBox(height: 12),
 
-              if (appearance.backgroundPath != null &&
-                  File(appearance.backgroundPath!).existsSync())
+              if (appearance.tableBackgroundPath != null &&
+                  File(appearance.tableBackgroundPath!).existsSync())
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Image.file(
-                    File(appearance.backgroundPath!),
-                    height: 160,
+                    File(appearance.tableBackgroundPath!),
+                    height: 180,
                     fit: BoxFit.cover,
                   ),
                 )
@@ -119,29 +133,29 @@ class CustomizeScreen extends StatelessWidget {
                   height: 120,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: Color(appearance.backgroundColor),
+                    color: Color(appearance.tableBaseColor),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Text(
-                    'Default theme background',
+                    'Default table background',
                     style: TextStyle(color: Colors.black),
                   ),
                 ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
 
               FilledButton.icon(
-                onPressed: appearance.pickBackground,
+                onPressed: appearance.pickTableBackground,
                 icon: const Icon(Icons.image),
-                label: const Text('Upload Background'),
+                label: const Text('Upload Table Background'),
               ),
 
               OutlinedButton(
-                onPressed: appearance.resetBackground,
-                child: const Text('Reset Background'),
+                onPressed: appearance.resetTableBackground,
+                child: const Text('Reset Table Background'),
               ),
 
-              const SizedBox(height: 24),
+              const Divider(height: 36),
 
               const Text(
                 'TOURNAMENT LOGO',
@@ -150,20 +164,19 @@ class CustomizeScreen extends StatelessWidget {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-
               const SizedBox(height: 12),
 
               if (appearance.logoPath != null &&
                   File(appearance.logoPath!).existsSync())
                 Image.file(
                   File(appearance.logoPath!),
-                  height: 100,
+                  height: 110,
                   fit: BoxFit.contain,
                 )
               else
-                const Text('No custom logo selected.'),
+                const Text('No tournament logo selected.'),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
 
               FilledButton.icon(
                 onPressed: appearance.pickLogo,
@@ -173,7 +186,7 @@ class CustomizeScreen extends StatelessWidget {
 
               OutlinedButton(
                 onPressed: appearance.resetLogo,
-                child: const Text('Remove Logo'),
+                child: const Text('Remove Tournament Logo'),
               ),
             ],
           ),

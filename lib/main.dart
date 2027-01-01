@@ -20,10 +20,10 @@ class TezPointScalApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'TEZ POINTSCAL',
       theme: ThemeData(
-        useMaterial3: true,
         brightness: Brightness.dark,
-        colorSchemeSeed: const Color(0xFF22D3EE),
         scaffoldBackgroundColor: const Color(0xFF090E18),
+        colorSchemeSeed: const Color(0xFF22D3EE),
+        useMaterial3: true,
       ),
       home: const ManualCalculatorScreen(),
     );
@@ -72,6 +72,7 @@ class _ManualCalculatorScreenState
   Future<void> addResult() async {
     final nameController = TextEditingController();
     final killsController = TextEditingController();
+
     int placement = 1;
 
     final result = await showDialog<MatchResult>(
@@ -274,61 +275,88 @@ class _ManualCalculatorScreenState
     placementController.dispose();
   }
 
-  Color get textColor {
-    return Color(appearance.backgroundColor).computeLuminance() > 0.5
-        ? Colors.black
-        : Colors.white;
-  }
-
   Widget buildTournamentHeader() {
     final logo = appearance.logoPath;
 
     return Column(
       children: [
         if (logo != null && File(logo).existsSync())
-          Image.file(
-            File(logo),
-            height: 75,
-            width: 130,
-            fit: BoxFit.contain,
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Image.file(
+              File(logo),
+              height: 65,
+              fit: BoxFit.contain,
+            ),
           ),
-        const Text(
+        Text(
           'TEZ ESPORTS PRESENTS',
+          textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 13,
+            color: Color(appearance.textColor),
             fontWeight: FontWeight.bold,
             letterSpacing: 2,
           ),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 6),
         Text(
-          'OVERALL\nSTANDINGS',
+          'OVERALL STANDINGS',
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 29,
-            height: 1,
+            color: Color(appearance.textColor),
+            fontSize: 27,
             fontWeight: FontWeight.w900,
-            color: textColor,
           ),
         ),
-        const SizedBox(height: 12),
-        Container(
-          width: 220,
-          height: 9,
-          decoration: BoxDecoration(
-            color: Color(appearance.accentColor),
-            borderRadius: BorderRadius.circular(3),
-          ),
-        ),
+        const SizedBox(height: 10),
       ],
     );
   }
 
-  Widget buildLeaderboard(List<TeamStanding> standings) {
-    final rowCount =
-        standings.length < 12 ? 12 : standings.length;
+  Widget tableCell(
+    String value,
+    double width, {
+    required Color background,
+    Color? foreground,
+    bool bold = false,
+    double height = 54,
+  }) {
+    return Container(
+      width: width,
+      height: height,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: background,
+        border: Border.all(
+          color: Colors.white.withOpacity(0.35),
+          width: 0.6,
+        ),
+      ),
+      child: Text(
+        value,
+        textAlign: TextAlign.center,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: foreground ?? Color(appearance.textColor),
+          fontSize: 12,
+          fontWeight:
+              bold ? FontWeight.w900 : FontWeight.w600,
+        ),
+      ),
+    );
+  }
 
-    const widths = [55.0, 150.0, 105.0, 100.0, 110.0];
+  Widget buildLeaderboard(List<TeamStanding> standings) {
+    const widths = [
+      55.0,
+      150.0,
+      110.0,
+      105.0,
+      110.0,
+    ];
+
     const headers = [
       'RANK',
       'TEAM NAME',
@@ -337,107 +365,109 @@ class _ManualCalculatorScreenState
       'TOTAL POINTS',
     ];
 
-    Widget tableCell(
-      String value,
-      double width, {
-      Color? color,
-      bool bold = false,
-      Color? background,
-    }) {
-      return Container(
-        width: width,
-        height: 48,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: background,
-          border: Border(
-            right: BorderSide(
-              color: Colors.white.withOpacity(0.35),
-              width: 1,
-            ),
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Text(
-            value,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: color ?? Colors.white,
-              fontWeight:
-                  bold ? FontWeight.w900 : FontWeight.w600,
-              fontSize: 12,
-            ),
-          ),
-        ),
-      );
-    }
+    final rowCount =
+        standings.length < 12 ? 12 : standings.length;
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    final backgroundPath = appearance.tableBackgroundPath;
+
+    final hasBackground = backgroundPath != null &&
+        File(backgroundPath).existsSync();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Color(appearance.tableBaseColor),
+        image: hasBackground
+            ? DecorationImage(
+                image: FileImage(File(backgroundPath)),
+                fit: BoxFit.cover,
+              )
+            : null,
+        border: Border.all(
+          color: Color(appearance.accentColor),
+          width: 2,
+        ),
+      ),
       child: Column(
         children: [
-          Row(
-            children: List.generate(
-              5,
-              (i) => tableCell(
-                headers[i],
-                widths[i],
-                bold: true,
-                background: Colors.black,
-                color: Colors.white,
-              ),
+          buildTournamentHeader(),
+
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Column(
+              children: [
+                Row(
+                  children: List.generate(
+                    5,
+                    (i) => tableCell(
+                      headers[i],
+                      widths[i],
+                      background:
+                          Color(appearance.headerColor),
+                      bold: true,
+                      height: 48,
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 3),
+
+                ...List.generate(rowCount, (index) {
+                  final hasTeam = index < standings.length;
+                  final team =
+                      hasTeam ? standings[index] : null;
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Row(
+                      children: [
+                        tableCell(
+                          (index + 1).toString().padLeft(2, '0'),
+                          widths[0],
+                          background:
+                              Color(appearance.rowColor)
+                                  .withOpacity(0.88),
+                          bold: true,
+                        ),
+                        tableCell(
+                          team?.teamName ?? '—',
+                          widths[1],
+                          background:
+                              Color(appearance.rowColor)
+                                  .withOpacity(0.88),
+                          bold: true,
+                        ),
+                        tableCell(
+                          hasTeam
+                              ? '${team!.placementPoints}'
+                              : '—',
+                          widths[2],
+                          background:
+                              Color(appearance.rowColor)
+                                  .withOpacity(0.88),
+                        ),
+                        tableCell(
+                          hasTeam ? '${team!.killPoints}' : '—',
+                          widths[3],
+                          background:
+                              Color(appearance.rowColor)
+                                  .withOpacity(0.88),
+                        ),
+                        tableCell(
+                          hasTeam ? '${team!.totalPoints}' : '—',
+                          widths[4],
+                          background:
+                              Color(appearance.accentColor),
+                          bold: true,
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
             ),
           ),
-          const SizedBox(height: 3),
-          ...List.generate(rowCount, (index) {
-            final hasTeam = index < standings.length;
-
-            final team = hasTeam ? standings[index] : null;
-
-            final placementPoints =
-                team?.placementPoints ?? 0;
-            final killPoints = team?.killPoints ?? 0;
-            final totalPoints = team?.totalPoints ?? 0;
-
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(
-                children: [
-                  tableCell(
-                    (index + 1).toString().padLeft(2, '0'),
-                    widths[0],
-                    bold: true,
-                    background: Colors.black,
-                  ),
-                  tableCell(
-                    team?.teamName ?? '—',
-                    widths[1],
-                    bold: true,
-                    background: Colors.black,
-                  ),
-                  tableCell(
-                    hasTeam ? '$placementPoints' : '—',
-                    widths[2],
-                    background: Colors.black,
-                  ),
-                  tableCell(
-                    hasTeam ? '$killPoints' : '—',
-                    widths[3],
-                    background: Colors.black,
-                  ),
-                  tableCell(
-                    hasTeam ? '$totalPoints' : '—',
-                    widths[4],
-                    bold: true,
-                    background: Color(appearance.accentColor),
-                  ),
-                ],
-              ),
-            );
-          }),
         ],
       ),
     );
@@ -445,7 +475,13 @@ class _ManualCalculatorScreenState
 
   Widget buildMatchHistory() {
     if (results.isEmpty) {
-      return const Text('No match results added yet.');
+      return const Padding(
+        padding: EdgeInsets.all(12),
+        child: Text(
+          'No match results added yet.',
+          style: TextStyle(color: Colors.white70),
+        ),
+      );
     }
 
     return Column(
@@ -453,6 +489,7 @@ class _ManualCalculatorScreenState
         final result = results[index];
 
         return Card(
+          color: const Color(0xFF121B2A),
           child: ListTile(
             title: Text(result.teamName),
             subtitle: Text(
@@ -485,25 +522,24 @@ class _ManualCalculatorScreenState
     return AnimatedBuilder(
       animation: appearance,
       builder: (context, child) {
-        final background = appearance.backgroundPath;
-        final hasBackground = background != null &&
-            File(background).existsSync();
-
         return Scaffold(
-          backgroundColor:
-              Color(appearance.backgroundColor),
+          // App background stays dark.
+          backgroundColor: const Color(0xFF090E18),
+
           appBar: AppBar(
-            backgroundColor: Colors.black.withOpacity(0.85),
+            backgroundColor: const Color(0xFF090E18),
             foregroundColor: Colors.white,
             title: const Text(
               'TEZ POINTSCAL',
-              style: TextStyle(fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+              ),
             ),
             actions: [
               IconButton(
                 onPressed: openCustomization,
                 icon: const Icon(Icons.palette_outlined),
-                tooltip: 'Customize App',
+                tooltip: 'Customize Leaderboard',
               ),
               IconButton(
                 onPressed: editScoringRules,
@@ -512,89 +548,68 @@ class _ManualCalculatorScreenState
               ),
             ],
           ),
+
           floatingActionButton: FloatingActionButton.extended(
             onPressed: addResult,
             icon: const Icon(Icons.add),
             label: const Text('Add Result'),
           ),
-          body: Stack(
+
+          body: ListView(
+            padding: const EdgeInsets.all(12),
             children: [
-              Positioned.fill(
-                child: hasBackground
-                    ? Image.file(
-                        File(background),
-                        fit: BoxFit.cover,
-                      )
-                    : Container(
-                        color: Color(
-                          appearance.backgroundColor,
-                        ),
-                      ),
-              ),
-              Positioned.fill(
-                child: Container(
-                  color: Color(
-                    appearance.backgroundColor,
-                  ).withOpacity(0.16),
+              // Only this widget receives the uploaded image.
+              buildLeaderboard(standings),
+
+              const SizedBox(height: 22),
+
+              const Text(
+                'SCORING SETTINGS',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-              ListView(
-                padding: const EdgeInsets.all(12),
+
+              const SizedBox(height: 8),
+
+              Wrap(
+                spacing: 8,
                 children: [
-                  buildTournamentHeader(),
-                  const SizedBox(height: 20),
-
-                  buildLeaderboard(standings),
-
-                  const SizedBox(height: 24),
-
-                  Text(
-                    'SCORING SETTINGS',
-                    style: TextStyle(
-                      color: textColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
+                  Chip(
+                    label: Text(
+                      'Kill: ${config.killPoint}',
                     ),
                   ),
-                  const SizedBox(height: 8),
-
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      Chip(
-                        label: Text(
-                          'Kill: ${config.killPoint}',
-                        ),
+                  ...List.generate(
+                    10,
+                    (i) => Chip(
+                      label: Text(
+                        '${i + 1}: '
+                        '${config.placementPoints[i + 1] ?? 0}',
                       ),
-                      ...List.generate(
-                        10,
-                        (i) => Chip(
-                          label: Text(
-                            '${i + 1}: '
-                            '${config.placementPoints[i + 1] ?? 0}',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  Text(
-                    'MATCH HISTORY',
-                    style: TextStyle(
-                      color: textColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
                     ),
                   ),
-                  const SizedBox(height: 8),
-
-                  buildMatchHistory(),
-
-                  const SizedBox(height: 90),
                 ],
               ),
+
+              const SizedBox(height: 22),
+
+              const Text(
+                'MATCH HISTORY',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              buildMatchHistory(),
+
+              const SizedBox(height: 90),
             ],
           ),
         );
