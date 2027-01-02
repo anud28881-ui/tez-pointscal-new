@@ -10,6 +10,7 @@ import 'cloud_storage_service.dart';
 import 'scoring_engine.dart';
 import 'app_appearance.dart';
 import 'customize_screen.dart';
+import 'tournaments/tournament_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -132,11 +133,9 @@ class _ManualCalculatorScreenState
     });
 
     try {
-      // Save locally first.
       await StorageService.saveResults(results);
       await StorageService.saveConfig(config);
 
-      // Then save to Firebase.
       try {
         await CloudStorageService.saveResults(results);
         await CloudStorageService.saveConfig(config);
@@ -206,6 +205,16 @@ class _ManualCalculatorScreenState
         builder: (_) => CustomizeScreen(
           appearance: appearance,
         ),
+      ),
+    );
+  }
+
+  // OPEN TOURNAMENT MANAGER
+  void openTournamentManager() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const TournamentScreen(),
       ),
     );
   }
@@ -388,8 +397,7 @@ class _ManualCalculatorScreenState
                 final points = placementController.text
                     .split(',')
                     .map(
-                      (value) =>
-                          int.tryParse(value.trim()),
+                      (value) => int.tryParse(value.trim()),
                     )
                     .toList();
 
@@ -575,7 +583,8 @@ class _ManualCalculatorScreenState
                 const SizedBox(height: 3),
                 ...List.generate(rowCount, (index) {
                   final hasTeam = index < standings.length;
-                  final team = hasTeam ? standings[index] : null;
+                  final team =
+                      hasTeam ? standings[index] : null;
 
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 3),
@@ -701,11 +710,19 @@ class _ManualCalculatorScreenState
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             actions: [
+              // TOURNAMENT MANAGER BUTTON
+              IconButton(
+                onPressed: openTournamentManager,
+                icon: const Icon(Icons.emoji_events),
+                tooltip: 'Tournament Manager',
+              ),
+
               IconButton(
                 onPressed: openCustomization,
                 icon: const Icon(Icons.palette_outlined),
                 tooltip: 'Customize Leaderboard',
               ),
+
               IconButton(
                 onPressed: editScoringRules,
                 icon: const Icon(Icons.settings),
@@ -720,7 +737,6 @@ class _ManualCalculatorScreenState
             label: const Text('Add Result'),
           ),
 
-          // MAIN CONTENT
           body: ListView(
             padding: const EdgeInsets.all(12),
             children: [
@@ -776,7 +792,6 @@ class _ManualCalculatorScreenState
             ],
           ),
 
-          // FIXED BOTTOM SAVE BUTTON
           bottomNavigationBar: SafeArea(
             child: Container(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
