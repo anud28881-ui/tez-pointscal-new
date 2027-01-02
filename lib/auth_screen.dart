@@ -15,12 +15,13 @@ class AuthGate extends StatelessWidget {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
             backgroundColor: Color(0xFF090E18),
-            body: Center(child: CircularProgressIndicator()),
+            body: Center(
+              child: CircularProgressIndicator(),
+            ),
           );
         }
 
-          return const ManualCalculatorScreen();
-}if (snapshot.hasData) {
+        if (snapshot.hasData) {
           return const ANUDEEPMainShell();
         }
 
@@ -95,18 +96,25 @@ class _AuthScreenState extends State<AuthScreen> {
         'user-not-found': 'No account found. Please sign up.',
         'wrong-password': 'Incorrect password.',
         'invalid-credential': 'Email or password is incorrect.',
-        'email-already-in-use': 'This email is already registered.',
+        'email-already-in-use':
+            'This email is already registered.',
         'weak-password': 'Choose a stronger password.',
         'invalid-email': 'Invalid email address.',
-        'network-request-failed': 'Check your internet connection.',
-        'too-many-requests': 'Too many attempts. Try again later.',
+        'network-request-failed':
+            'Check your internet connection.',
+        'too-many-requests':
+            'Too many attempts. Try again later.',
       };
 
-      showMessage(messages[e.code] ?? e.message ?? 'Authentication failed.');
+      showMessage(
+        messages[e.code] ?? e.message ?? 'Authentication failed.',
+      );
     } catch (_) {
       showMessage('Something went wrong. Please try again.');
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted) {
+        setState(() => loading = false);
+      }
     }
   }
 
@@ -204,7 +212,9 @@ class _AuthScreenState extends State<AuthScreen> {
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
                         onPressed: () {
-                          setState(() => showPassword = !showPassword);
+                          setState(() {
+                            showPassword = !showPassword;
+                          });
                         },
                         icon: Icon(
                           showPassword
@@ -234,7 +244,9 @@ class _AuthScreenState extends State<AuthScreen> {
                       child: loading
                           ? const CircularProgressIndicator()
                           : Text(
-                              isLogin ? 'LOGIN' : 'CREATE ACCOUNT',
+                              isLogin
+                                  ? 'LOGIN'
+                                  : 'CREATE ACCOUNT',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -252,7 +264,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           },
                     child: Text(
                       isLogin
-                          ? "New here? Create an account"
+                          ? 'New here? Create an account'
                           : 'Already registered? Login',
                     ),
                   ),

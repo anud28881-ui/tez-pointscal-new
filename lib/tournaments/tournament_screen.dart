@@ -5,9 +5,15 @@ import 'tournament_model.dart';
 import 'tournament_service.dart';
 import 'tournament_details_screen.dart';
 import '../scoring_engine.dart';
+import '../app_appearance.dart';
 
 class TournamentScreen extends StatefulWidget {
-  const TournamentScreen({super.key});
+  final AppAppearance appearance;
+
+  const TournamentScreen({
+    super.key,
+    required this.appearance,
+  });
 
   @override
   State<TournamentScreen> createState() => _TournamentScreenState();
@@ -170,6 +176,7 @@ class _TournamentScreenState extends State<TournamentScreen> {
       MaterialPageRoute(
         builder: (_) => TournamentDetailsScreen(
           tournament: tournament,
+          appearance: widget.appearance,
         ),
       ),
     );
