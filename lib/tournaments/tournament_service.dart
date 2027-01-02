@@ -4,6 +4,7 @@ import '../scoring_engine.dart';
 import 'tournament_model.dart';
 
 class TournamentService {
+  // CREATE TOURNAMENT
   static Future<String> create({
     required String name,
     required ScoringConfig config,
@@ -13,11 +14,12 @@ class TournamentService {
     }
 
     return CloudStorageService.createTournament(
-      name: name,
+      name: name.trim(),
       config: config,
     );
   }
 
+  // LOAD ALL TOURNAMENTS
   static Future<List<TournamentModel>> loadAll() async {
     final data = await CloudStorageService.loadTournaments();
 
@@ -26,24 +28,27 @@ class TournamentService {
         .toList();
   }
 
+  // RENAME TOURNAMENT
   static Future<void> rename({
     required String tournamentId,
-    required String newName,
+    required String name,
   }) {
-    if (newName.trim().isEmpty) {
+    if (name.trim().isEmpty) {
       throw ArgumentError('Tournament name is required.');
     }
 
     return CloudStorageService.renameTournament(
       tournamentId: tournamentId,
-      newName: newName,
+      newName: name.trim(),
     );
   }
 
+  // DELETE TOURNAMENT
   static Future<void> delete(String tournamentId) {
     return CloudStorageService.deleteTournament(tournamentId);
   }
 
+  // LOAD TOURNAMENT SCORING CONFIGURATION
   static Future<ScoringConfig?> loadConfig(
     String tournamentId,
   ) {
@@ -52,6 +57,7 @@ class TournamentService {
     );
   }
 
+  // SAVE TOURNAMENT SCORING CONFIGURATION
   static Future<void> saveConfig({
     required String tournamentId,
     required ScoringConfig config,

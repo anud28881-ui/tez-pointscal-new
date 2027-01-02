@@ -15,8 +15,10 @@ class TournamentScreen extends StatefulWidget {
 
 class _TournamentScreenState extends State<TournamentScreen> {
   List<TournamentModel> tournaments = [];
+
   bool isLoading = true;
   bool isCreating = false;
+  bool isProcessing = false;
 
   @override
   void initState() {
@@ -25,6 +27,10 @@ class _TournamentScreenState extends State<TournamentScreen> {
   }
 
   Future<void> loadTournaments() async {
+    if (mounted) {
+      setState(() => isLoading = true);
+    }
+
     try {
       final data = await TournamentService.loadAll();
 
@@ -36,55 +42,87 @@ class _TournamentScreenState extends State<TournamentScreen> {
       });
     } catch (e) {
       if (!mounted) return;
+
       setState(() => isLoading = false);
       showMessage('Could not load tournaments: $e');
     }
   }
 
   void showMessage(String message) {
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
     );
   }
 
-  Future<void> createTournament() async {
-    final controller = TextEditingController();
+  Future<String?> showTournamentNameDialog({
+    required String title,
+    required String buttonText,
+    String initialName = '',
+  }) async {
+    final controller = TextEditingController(text: initialName);
 
-    final name = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Create Tournament'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Tournament Name',
-            hintText: 'Example: ANUDEEP Championship',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = controller.text.trim();
-              if (value.isEmpty) return;
-              Navigator.pop(dialogContext, value);
+    try {
+      return await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(title),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLength: 60,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Tournament Name',
+              hintText: 'Example: ANUDEEP Championship',
+              border: OutlineInputBorder(),
+            ),
+            onSubmitted: (value) {
+              final name = value.trim();
+
+              if (name.isNotEmpty) {
+                Navigator.pop(dialogContext, name);
+              }
             },
-            child: const Text('Create'),
           ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final name = controller.text.trim();
+
+                if (name.isEmpty) return;
+
+                Navigator.pop(dialogContext, name);
+              },
+              child: Text(buttonText),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  Future<void> createTournament() async {
+    if (isCreating || isProcessing) return;
+
+    final name = await showTournamentNameDialog(
+      title: 'Create Tournament',
+      buttonText: 'Create',
     );
 
-    controller.dispose();
+    if (!mounted || name == null || name.trim().isEmpty) return;
 
-    if (name == null || name.trim().isEmpty || isCreating) return;
-
-    setState(() => isCreating = true);
+    setState(() {
+      isCreating = true;
+      isProcessing = true;
+    });
 
     try {
       final id = await TournamentService.create(
@@ -92,21 +130,37 @@ class _TournamentScreenState extends State<TournamentScreen> {
         config: ScoringConfig(),
       );
 
-      await loadTournaments();
+      final data = await TournamentService.loadAll();
 
       if (!mounted) return;
 
+      setState(() {
+        tournaments = data;
+      });
+
       showMessage('Tournament created successfully.');
 
-      final tournament = tournaments.where((item) => item.id == id);
+      TournamentModel? createdTournament;
 
-      if (tournament.isNotEmpty) {
-        openTournament(tournament.first);
+      for (final item in data) {
+        if (item.id == id) {
+          createdTournament = item;
+          break;
+        }
+      }
+
+      if (createdTournament != null) {
+        await openTournament(createdTournament);
       }
     } catch (e) {
       showMessage('Tournament creation failed: $e');
     } finally {
-      if (mounted) setState(() => isCreating = false);
+      if (mounted) {
+        setState(() {
+          isCreating = false;
+          isProcessing = false;
+        });
+      }
     }
   }
 
@@ -120,62 +174,56 @@ class _TournamentScreenState extends State<TournamentScreen> {
       ),
     );
 
-    await loadTournaments();
+    if (mounted) {
+      await loadTournaments();
+    }
   }
 
   Future<void> renameTournament(TournamentModel tournament) async {
-    final controller = TextEditingController(text: tournament.name);
+    if (isProcessing) return;
 
-    final name = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Rename Tournament'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'New Tournament Name',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = controller.text.trim();
-              if (value.isNotEmpty) {
-                Navigator.pop(dialogContext, value);
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+    final name = await showTournamentNameDialog(
+      title: 'Rename Tournament',
+      buttonText: 'Save',
+      initialName: tournament.name,
     );
 
-    controller.dispose();
+    if (!mounted || name == null || name.trim().isEmpty) return;
 
-    if (name == null) return;
+    if (name.trim() == tournament.name) return;
+
+    setState(() => isProcessing = true);
 
     try {
-      await TournamentService.rename(tournament.id, name);
+      await TournamentService.rename(
+        tournamentId: tournament.id,
+        name: name.trim(),
+      );
+
       await loadTournaments();
-      if (mounted) showMessage('Tournament renamed.');
+
+      if (mounted) {
+        showMessage('Tournament renamed successfully.');
+      }
     } catch (e) {
-      if (mounted) showMessage('Rename failed: $e');
+      showMessage('Rename failed: $e');
+    } finally {
+      if (mounted) {
+        setState(() => isProcessing = false);
+      }
     }
   }
 
   Future<void> deleteTournament(TournamentModel tournament) async {
+    if (isProcessing) return;
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete Tournament?'),
         content: Text(
-          'Delete "${tournament.name}" and its saved matches?',
+          'Delete "${tournament.name}" and its saved matches? '
+          'This action cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -193,15 +241,134 @@ class _TournamentScreenState extends State<TournamentScreen> {
       ),
     );
 
-    if (confirmed != true) return;
+    if (!mounted || confirmed != true) return;
+
+    setState(() => isProcessing = true);
 
     try {
       await TournamentService.delete(tournament.id);
+
       await loadTournaments();
-      if (mounted) showMessage('Tournament deleted.');
+
+      if (mounted) {
+        showMessage('Tournament deleted successfully.');
+      }
     } catch (e) {
-      if (mounted) showMessage('Delete failed: $e');
+      showMessage('Delete failed: $e');
+    } finally {
+      if (mounted) {
+        setState(() => isProcessing = false);
+      }
     }
+  }
+
+  Widget buildEmptyState() {
+    return const Center(
+      child: Padding(
+        padding: EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.emoji_events_outlined,
+              size: 64,
+              color: Colors.white54,
+            ),
+            SizedBox(height: 16),
+            Text(
+              'No tournaments created yet.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 17),
+            ),
+            SizedBox(height: 8),
+            Text(
+              'Create your first tournament using the button below.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white60),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget buildTournamentList() {
+    return RefreshIndicator(
+      onRefresh: loadTournaments,
+      child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+        itemCount: tournaments.length,
+        itemBuilder: (context, index) {
+          final tournament = tournaments[index];
+
+          return Card(
+            color: const Color(0xFF121B2A),
+            margin: const EdgeInsets.only(bottom: 12),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 8,
+              ),
+              leading: const CircleAvatar(
+                backgroundColor: Color(0xFF26364D),
+                child: Icon(
+                  Icons.emoji_events,
+                  color: Colors.amber,
+                ),
+              ),
+              title: Text(
+                tournament.name,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              subtitle: Text(
+                tournament.createdAt == null
+                    ? 'Tournament'
+                    : 'Created: ${tournament.createdAt!.toLocal()}',
+              ),
+              onTap: () => openTournament(tournament),
+              trailing: PopupMenuButton<String>(
+                enabled: !isProcessing,
+                onSelected: (value) {
+                  if (value == 'rename') {
+                    renameTournament(tournament);
+                  } else if (value == 'delete') {
+                    deleteTournament(tournament);
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 'rename',
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit, size: 20),
+                        SizedBox(width: 10),
+                        Text('Rename'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.delete,
+                          color: Colors.red,
+                          size: 20,
+                        ),
+                        SizedBox(width: 10),
+                        Text('Delete'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -213,99 +380,36 @@ class _TournamentScreenState extends State<TournamentScreen> {
         backgroundColor: const Color(0xFF101827),
         actions: [
           IconButton(
-            onPressed: loadTournaments,
+            tooltip: 'Refresh tournaments',
+            onPressed: isLoading || isProcessing
+                ? null
+                : loadTournaments,
             icon: const Icon(Icons.refresh),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: isCreating ? null : createTournament,
+        onPressed: isCreating || isProcessing
+            ? null
+            : createTournament,
         icon: isCreating
             ? const SizedBox(
                 width: 18,
                 height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                ),
               )
             : const Icon(Icons.add),
         label: const Text('Create Tournament'),
       ),
       body: isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: CircularProgressIndicator(),
+            )
           : tournaments.isEmpty
-              ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.emoji_events_outlined, size: 64),
-                        SizedBox(height: 16),
-                        Text(
-                          'No tournaments created yet.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 17),
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          'Create your first tournament using the button below.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.white60),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: loadTournaments,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-                    itemCount: tournaments.length,
-                    itemBuilder: (context, index) {
-                      final tournament = tournaments[index];
-
-                      return Card(
-                        color: const Color(0xFF121B2A),
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: ListTile(
-                          leading: const CircleAvatar(
-                            child: Icon(Icons.emoji_events),
-                          ),
-                          title: Text(
-                            tournament.name,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          subtitle: Text(
-                            tournament.createdAt == null
-                                ? 'Tournament'
-                                : 'Created: ${tournament.createdAt!.toLocal()}',
-                          ),
-                          onTap: () => openTournament(tournament),
-                          trailing: PopupMenuButton<String>(
-                            onSelected: (value) {
-                              if (value == 'rename') {
-                                renameTournament(tournament);
-                              } else if (value == 'delete') {
-                                deleteTournament(tournament);
-                              }
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(
-                                value: 'rename',
-                                child: Text('Rename'),
-                              ),
-                              PopupMenuItem(
-                                value: 'delete',
-                                child: Text('Delete'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
+              ? buildEmptyState()
+              : buildTournamentList(),
     );
   }
 }
