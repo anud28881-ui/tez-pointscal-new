@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 
+import '../app_appearance.dart';
 import '../scoring_engine.dart';
 import '../tournaments/tournament_model.dart';
 import '../matches/match_model.dart';
@@ -13,11 +14,32 @@ class StandingsPosterGenerator {
   static const int posterHeight = 1536;
   static const int maxTeams = 12;
 
+  static const int tableX = 123;
+  static const int tableY = 436;
+  static const int tableWidth = 1190;
+
+  static const int headerHeight = 64;
+  static const int rowHeight = 76;
+
+  static const List<int> columnWidths = [
+    80,
+    600,
+    125,
+    125,
+    125,
+    135,
+  ];
+
   static Future<File> generate({
     required TournamentModel tournament,
     required List<MatchModel> matches,
     required ScoringConfig config,
+    AppAppearance? appearance,
   }) async {
+    // ------------------------------------------
+    // CALCULATE OVERALL STANDINGS
+    // ------------------------------------------
+
     final allResults = matches
         .expand((match) => match.results)
         .toList();
@@ -27,28 +49,54 @@ class StandingsPosterGenerator {
       config,
     );
 
+    // ------------------------------------------
+    // CREATE POSTER
+    // ------------------------------------------
+
     final image = img.Image(
       width: posterWidth,
       height: posterHeight,
     );
 
+    // Theme colors.
+    final baseColor = appearance == null
+        ? img.ColorRgb8(8, 15, 32)
+        : _rgb(appearance.tableBaseColor);
+
+    final headerColor = appearance == null
+        ? img.ColorRgb8(0, 220, 255)
+        : _rgb(appearance.headerColor);
+
+    final rowColor = appearance == null
+        ? img.ColorRgb8(17, 29, 52)
+        : _rgb(appearance.rowColor);
+
+    final accentColor = appearance == null
+        ? img.ColorRgb8(0, 220, 255)
+        : _rgb(appearance.accentColor);
+
+    final textColor = appearance == null
+        ? img.ColorRgb8(245, 249, 255)
+        : _rgb(appearance.textColor);
+
+    final white = img.ColorRgb8(255, 255, 255);
     final navy = img.ColorRgb8(8, 15, 32);
-    final panel = img.ColorRgb8(17, 29, 52);
-    final cyan = img.ColorRgb8(0, 220, 255);
-    final white = img.ColorRgb8(245, 249, 255);
     final muted = img.ColorRgb8(160, 180, 205);
-    final alternate = img.ColorRgb8(23, 39, 65);
+    final alternate = _alternate(rowColor);
 
     img.fill(image, color: navy);
 
-    // Background decorations.
+    // ------------------------------------------
+    // POSTER DECORATIONS
+    // ------------------------------------------
+
     img.fillRect(
       image,
       x1: 0,
       y1: 0,
       x2: posterWidth - 1,
       y2: 18,
-      color: cyan,
+      color: accentColor,
     );
 
     img.fillRect(
@@ -57,17 +105,48 @@ class StandingsPosterGenerator {
       y1: 1500,
       x2: posterWidth - 1,
       y2: 1535,
-      color: panel,
+      color: baseColor,
     );
 
-    // Main heading.
+    // ------------------------------------------
+    // SELECTED TOURNAMENT LOGO
+    // ------------------------------------------
+
+    if (appearance?.logoPath != null) {
+      final logoFile = File(appearance!.logoPath!);
+
+      if (await logoFile.exists()) {
+        final logoBytes = await logoFile.readAsBytes();
+        final decodedLogo = img.decodeImage(logoBytes);
+
+        if (decodedLogo != null) {
+          final resizedLogo = img.copyResize(
+            decodedLogo,
+            width: 150,
+            height: 150,
+          );
+
+          img.compositeImage(
+            image,
+            resizedLogo,
+            dstX: 85,
+            dstY: 85,
+          );
+        }
+      }
+    }
+
+    // ------------------------------------------
+    // MAIN HEADING
+    // ------------------------------------------
+
     img.drawString(
       image,
       'ANUDEEP',
       font: img.arial48,
       x: 480,
       y: 115,
-      color: cyan,
+      color: accentColor,
     );
 
     img.drawString(
@@ -79,14 +158,17 @@ class StandingsPosterGenerator {
       color: white,
     );
 
-    // Event name box.
+    // ------------------------------------------
+    // EVENT NAME BOX
+    // ------------------------------------------
+
     img.fillRect(
       image,
       x1: 516,
       y1: 328,
       x2: 915,
       y2: 385,
-      color: cyan,
+      color: accentColor,
     );
 
     img.drawRect(
@@ -106,17 +188,70 @@ class StandingsPosterGenerator {
       font: img.arial24,
       x: 535,
       y: 345,
-      color: navy,
+      color: _isLight(appearance?.accentColor ?? 0xFF00DCFF)
+          ? navy
+          : white,
     );
 
-    // Table dimensions.
-    const tableX = 123;
-    const tableY = 436;
-    const tableWidth = 1190;
-    const headerHeight = 64;
-    const rowHeight = 76;
+    // ------------------------------------------
+    // TABLE BACKGROUND IMAGE
+    // ------------------------------------------
 
-    final columnWidths = [80, 600, 125, 125, 125, 135];
+    final backgroundPath = appearance?.tableBackgroundPath;
+
+    bool backgroundLoaded = false;
+
+    if (backgroundPath != null) {
+      final backgroundFile = File(backgroundPath);
+
+      if (await backgroundFile.exists()) {
+        final bytes = await backgroundFile.readAsBytes();
+        final decodedBackground = img.decodeImage(bytes);
+
+        if (decodedBackground != null) {
+          // Resize selected background to the table area.
+          final resizedBackground = img.copyResize(
+            decodedBackground,
+            width: tableWidth,
+            height: headerHeight + (maxTeams * rowHeight),
+          );
+
+          img.compositeImage(
+            image,
+            resizedBackground,
+            dstX: tableX,
+            dstY: tableY,
+          );
+
+          backgroundLoaded = true;
+        }
+      }
+    }
+
+    // Default table background when no image is selected.
+    if (!backgroundLoaded) {
+      img.fillRect(
+        image,
+        x1: tableX,
+        y1: tableY,
+        x2: tableX + tableWidth - 1,
+        y2: tableY + headerHeight + (maxTeams * rowHeight) - 1,
+        color: baseColor,
+      );
+    }
+
+    // ------------------------------------------
+    // TABLE HEADER
+    // ------------------------------------------
+
+    img.fillRect(
+      image,
+      x1: tableX,
+      y1: tableY,
+      x2: tableX + tableWidth - 1,
+      y2: tableY + headerHeight - 1,
+      color: headerColor,
+    );
 
     final headers = [
       'RANK',
@@ -127,26 +262,6 @@ class StandingsPosterGenerator {
       'TOTAL',
     ];
 
-    // Table background.
-    img.fillRect(
-      image,
-      x1: tableX,
-      y1: tableY,
-      x2: tableX + tableWidth,
-      y2: tableY + headerHeight + (maxTeams * rowHeight),
-      color: panel,
-    );
-
-    // Header.
-    img.fillRect(
-      image,
-      x1: tableX,
-      y1: tableY,
-      x2: tableX + tableWidth,
-      y2: tableY + headerHeight,
-      color: cyan,
-    );
-
     int currentX = tableX;
 
     for (int i = 0; i < headers.length; i++) {
@@ -156,23 +271,27 @@ class StandingsPosterGenerator {
         font: img.arial24,
         x: currentX + 8,
         y: tableY + 20,
-        color: navy,
+        color: textColor,
       );
 
       currentX += columnWidths[i];
     }
 
-    // Team rows.
+    // ------------------------------------------
+    // TEAM ROWS
+    // ------------------------------------------
+
     for (int i = 0; i < maxTeams; i++) {
       final y = tableY + headerHeight + (i * rowHeight);
 
+      // Alternate theme row colors.
       img.fillRect(
         image,
         x1: tableX,
         y1: y,
-        x2: tableX + tableWidth,
+        x2: tableX + tableWidth - 1,
         y2: y + rowHeight - 2,
-        color: i.isEven ? panel : alternate,
+        color: i.isEven ? rowColor : alternate,
       );
 
       final hasTeam = i < standings.length;
@@ -191,15 +310,13 @@ class StandingsPosterGenerator {
       int x = tableX;
 
       for (int column = 0; column < values.length; column++) {
-        final isTotal = column == 5;
-
         img.drawString(
           image,
           values[column],
           font: img.arial24,
           x: x + 8,
           y: y + 24,
-          color: isTotal ? cyan : white,
+          color: column == 5 ? accentColor : textColor,
         );
 
         x += columnWidths[column];
@@ -209,13 +326,48 @@ class StandingsPosterGenerator {
         image,
         x1: tableX,
         y1: y + rowHeight - 1,
-        x2: tableX + tableWidth,
+        x2: tableX + tableWidth - 1,
         y2: y + rowHeight - 1,
         color: muted,
       );
     }
 
-    // Footer.
+    // ------------------------------------------
+    // COLUMN DIVIDERS
+    // ------------------------------------------
+
+    int dividerX = tableX;
+
+    for (final width in columnWidths) {
+      dividerX += width;
+
+      img.drawLine(
+        image,
+        x1: dividerX,
+        y1: tableY,
+        x2: dividerX,
+        y2: tableY + headerHeight + (maxTeams * rowHeight),
+        color: muted,
+      );
+    }
+
+    // ------------------------------------------
+    // TABLE BORDER
+    // ------------------------------------------
+
+    img.drawRect(
+      image,
+      x1: tableX,
+      y1: tableY,
+      x2: tableX + tableWidth - 1,
+      y2: tableY + headerHeight + (maxTeams * rowHeight) - 1,
+      color: accentColor,
+    );
+
+    // ------------------------------------------
+    // FOOTER
+    // ------------------------------------------
+
     img.drawString(
       image,
       'TOTAL MATCHES: ${matches.length}',
@@ -231,8 +383,12 @@ class StandingsPosterGenerator {
       font: img.arial24,
       x: 1010,
       y: 1460,
-      color: cyan,
+      color: accentColor,
     );
+
+    // ------------------------------------------
+    // EXPORT PNG
+    // ------------------------------------------
 
     final directory =
         await getApplicationDocumentsDirectory();
@@ -250,6 +406,37 @@ class StandingsPosterGenerator {
     );
 
     return file;
+  }
+
+  // ------------------------------------------
+  // COLOR HELPERS
+  // ------------------------------------------
+
+  static img.ColorRgb8 _rgb(int color) {
+    return img.ColorRgb8(
+      (color >> 16) & 0xFF,
+      (color >> 8) & 0xFF,
+      color & 0xFF,
+    );
+  }
+
+  static img.ColorRgb8 _alternate(img.Color color) {
+    return img.ColorRgb8(
+      (color.r.toInt() * 0.85).round(),
+      (color.g.toInt() * 0.85).round(),
+      (color.b.toInt() * 0.85).round(),
+    );
+  }
+
+  static bool _isLight(int color) {
+    final r = (color >> 16) & 0xFF;
+    final g = (color >> 8) & 0xFF;
+    final b = color & 0xFF;
+
+    final luminance =
+        (0.299 * r) + (0.587 * g) + (0.114 * b);
+
+    return luminance > 150;
   }
 
   static String _shorten(String value, int maxLength) {
