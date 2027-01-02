@@ -5,19 +5,24 @@ import 'package:cross_file/cross_file.dart';
 
 import 'tournament_model.dart';
 import 'tournament_service.dart';
+
 import '../matches/match_screen.dart';
 import '../matches/match_service.dart';
 import '../matches/match_model.dart';
+
 import '../standings/standings_screen.dart';
 import '../poster/standings_poster_generator.dart';
 import '../scoring_engine.dart';
+import '../app_appearance.dart';
 
 class TournamentDetailsScreen extends StatefulWidget {
   final TournamentModel tournament;
+  final AppAppearance appearance;
 
   const TournamentDetailsScreen({
     super.key,
     required this.tournament,
+    required this.appearance,
   });
 
   @override
@@ -97,7 +102,9 @@ class _TournamentDetailsScreenState
 
   Future<void> openStandings() async {
     if (config == null || matches.isEmpty) {
-      showMessage('Add matches before viewing standings.');
+      showMessage(
+        'Add matches before viewing standings.',
+      );
       return;
     }
 
@@ -117,7 +124,9 @@ class _TournamentDetailsScreenState
     if (config == null || isExportingPoster) return;
 
     if (matches.isEmpty) {
-      showMessage('Add matches before exporting standings.');
+      showMessage(
+        'Add matches before exporting standings.',
+      );
       return;
     }
 
@@ -128,13 +137,16 @@ class _TournamentDetailsScreenState
         tournament: widget.tournament,
         matches: matches,
         config: config!,
+        appearance: widget.appearance,
       );
 
       if (!mounted) return;
 
       await SharePlus.instance.share(
         ShareParams(
-          files: [XFile(file.path)],
+          files: [
+            XFile(file.path),
+          ],
           text:
               '${widget.tournament.name} - ANUDEEP Tournament Standings',
         ),
@@ -189,7 +201,8 @@ class _TournamentDetailsScreenState
                   maxLines: 3,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
-                    labelText: 'Placement points (1st to 10th)',
+                    labelText:
+                        'Placement points (1st to 10th)',
                     helperText:
                         'Enter 10 numbers separated by commas',
                     border: OutlineInputBorder(),
@@ -200,7 +213,9 @@ class _TournamentDetailsScreenState
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
+              onPressed: () {
+                Navigator.pop(dialogContext);
+              },
               child: const Text('Cancel'),
             ),
             FilledButton(
@@ -265,9 +280,13 @@ class _TournamentDetailsScreenState
 
       setState(() => config = updated);
 
-      showMessage('Tournament scoring rules saved.');
+      showMessage(
+        'Tournament scoring rules saved.',
+      );
     } catch (e) {
-      showMessage('Could not save scoring rules: $e');
+      showMessage(
+        'Could not save scoring rules: $e',
+      );
     } finally {
       if (mounted) {
         setState(() => isSavingRules = false);
@@ -287,16 +306,18 @@ class _TournamentDetailsScreenState
         ),
         actions: [
           TextButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, false),
+            onPressed: () {
+              Navigator.pop(dialogContext, false);
+            },
             child: const Text('Cancel'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Colors.red,
             ),
-            onPressed: () =>
-                Navigator.pop(dialogContext, true),
+            onPressed: () {
+              Navigator.pop(dialogContext, true);
+            },
             child: const Text('Delete'),
           ),
         ],
@@ -343,7 +364,9 @@ class _TournamentDetailsScreenState
               ),
             ),
             const SizedBox(height: 12),
-            Text('Tournament: ${widget.tournament.name}'),
+            Text(
+              'Tournament: ${widget.tournament.name}',
+            ),
             Text('Matches: ${matches.length}'),
             Text(
               'Points per kill: ${config?.killPoint ?? 1}',
@@ -492,4 +515,3 @@ class _TournamentDetailsScreenState
     );
   }
 }
-
