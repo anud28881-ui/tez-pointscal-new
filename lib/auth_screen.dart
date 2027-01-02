@@ -19,8 +19,9 @@ class AuthGate extends StatelessWidget {
           );
         }
 
-        if (snapshot.hasData) {
           return const ManualCalculatorScreen();
+}if (snapshot.hasData) {
+          return const ANUDEEPMainShell();
         }
 
         return const AuthScreen();

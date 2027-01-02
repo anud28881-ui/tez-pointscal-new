@@ -15,11 +15,11 @@ import 'tournaments/tournament_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
-  runApp(const TezPointScalApp());
+  runApp(const ANUDEEPApp());
 }
 
-class TezPointScalApp extends StatelessWidget {
-  const TezPointScalApp({super.key});
+class ANUDEEPApp extends StatelessWidget {
+  const ANUDEEPApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -37,8 +37,353 @@ class TezPointScalApp extends StatelessWidget {
   }
 }
 
+// ============================================================
+// MAIN APP SHELL
+// ============================================================
+
+class ANUDEEPMainShell extends StatefulWidget {
+  const ANUDEEPMainShell({super.key});
+
+  @override
+  State<ANUDEEPMainShell> createState() =>
+      _ANUDEEPMainShellState();
+}
+
+class _ANUDEEPMainShellState extends State<ANUDEEPMainShell> {
+  late final AppAppearance appearance;
+  int selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    appearance = AppAppearance();
+    appearance.load();
+  }
+
+  @override
+  void dispose() {
+    appearance.dispose();
+    super.dispose();
+  }
+
+  void changeTab(int index) {
+    setState(() {
+      selectedIndex = index;
+    });
+  }
+
+  void openTournamentManager() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TournamentScreen(
+          appearance: appearance,
+        ),
+      ),
+    );
+  }
+
+  void openCustomization() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CustomizeScreen(
+          appearance: appearance,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      ANUDEEPHomeScreen(
+        onOpenManual: () => changeTab(1),
+        onOpenAutomated: () => changeTab(2),
+        onOpenTournaments: openTournamentManager,
+        onOpenSettings: () => changeTab(3),
+      ),
+      ManualCalculatorScreen(
+        appearance: appearance,
+      ),
+      const AutomatedScreen(),
+      SettingsScreen(
+        onCustomize: openCustomization,
+        onOpenTournaments: openTournamentManager,
+      ),
+    ];
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF090E18),
+      body: IndexedStack(
+        index: selectedIndex,
+        children: pages,
+      ),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: const Color(0xFF121B2A),
+        indicatorColor: const Color(0xFF22D3EE).withOpacity(0.18),
+        selectedIndex: selectedIndex,
+        onDestinationSelected: changeTab,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.calculate_outlined),
+            selectedIcon: Icon(Icons.calculate),
+            label: 'Manual',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.auto_awesome_outlined),
+            selectedIcon: Icon(Icons.auto_awesome),
+            label: 'Automated',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings),
+            label: 'Settings',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// HOME DASHBOARD
+// ============================================================
+
+class ANUDEEPHomeScreen extends StatelessWidget {
+  final VoidCallback onOpenManual;
+  final VoidCallback onOpenAutomated;
+  final VoidCallback onOpenTournaments;
+  final VoidCallback onOpenSettings;
+
+  const ANUDEEPHomeScreen({
+    super.key,
+    required this.onOpenManual,
+    required this.onOpenAutomated,
+    required this.onOpenTournaments,
+    required this.onOpenSettings,
+  });
+
+  Widget dashboardCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    Color color = const Color(0xFF22D3EE),
+  }) {
+    return Card(
+      color: const Color(0xFF121B2A),
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  icon,
+                  color: color,
+                  size: 27,
+                ),
+              ),
+              const SizedBox(width: 15),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: Colors.white60,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.arrow_forward_ios,
+                color: Colors.white54,
+                size: 16,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF090E18),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF090E18),
+        title: const Text(
+          'ANUDEEP',
+          style: TextStyle(
+            fontWeight: FontWeight.w900,
+            letterSpacing: 2,
+          ),
+        ),
+        actions: [
+          IconButton(
+            onPressed: onOpenSettings,
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Settings',
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [
+                  Color(0xFF123D55),
+                  Color(0xFF142238),
+                  Color(0xFF121B2A),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: const Color(0xFF22D3EE).withOpacity(0.4),
+              ),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.sports_esports,
+                  color: Color(0xFF22D3EE),
+                  size: 42,
+                ),
+                SizedBox(height: 16),
+                Text(
+                  'ESPORTS MANAGEMENT',
+                  style: TextStyle(
+                    color: Color(0xFF22D3EE),
+                    fontSize: 11,
+                    letterSpacing: 2,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: 8),
+                Text(
+                  'Welcome to ANUDEEP',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 25,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                SizedBox(height: 8),
+                Text(
+                  'Manage tournaments, calculate match points '
+                  'and organize your esports results.',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 25),
+          const Text(
+            'QUICK ACCESS',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.5,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 12),
+          dashboardCard(
+            icon: Icons.emoji_events,
+            title: 'Tournament Manager',
+            subtitle: 'Create and manage tournaments',
+            onTap: onOpenTournaments,
+          ),
+          const SizedBox(height: 12),
+          dashboardCard(
+            icon: Icons.calculate,
+            title: 'Manual Calculator',
+            subtitle: 'Enter team placement and kill results',
+            onTap: onOpenManual,
+          ),
+          const SizedBox(height: 12),
+          dashboardCard(
+            icon: Icons.auto_awesome,
+            title: 'Automated Calculator',
+            subtitle: 'Open the automated result processing area',
+            onTap: onOpenAutomated,
+            color: Colors.purpleAccent,
+          ),
+          const SizedBox(height: 12),
+          dashboardCard(
+            icon: Icons.palette_outlined,
+            title: 'Appearance Settings',
+            subtitle: 'Customize themes, backgrounds and logo',
+            onTap: onOpenSettings,
+            color: Colors.orangeAccent,
+          ),
+          const SizedBox(height: 25),
+          const Center(
+            child: Text(
+              'ANUDEEP ESPORTS',
+              style: TextStyle(
+                color: Colors.white38,
+                fontSize: 11,
+                letterSpacing: 2,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// MANUAL CALCULATOR
+// ============================================================
+
 class ManualCalculatorScreen extends StatefulWidget {
-  const ManualCalculatorScreen({super.key});
+  final AppAppearance appearance;
+
+  const ManualCalculatorScreen({
+    super.key,
+    required this.appearance,
+  });
 
   @override
   State<ManualCalculatorScreen> createState() =>
@@ -49,7 +394,7 @@ class _ManualCalculatorScreenState
     extends State<ManualCalculatorScreen> {
   final List<MatchResult> results = [];
 
-  final AppAppearance appearance = AppAppearance();
+  AppAppearance get appearance => widget.appearance;
 
   ScoringConfig config = ScoringConfig();
 
@@ -61,27 +406,19 @@ class _ManualCalculatorScreenState
   void initState() {
     super.initState();
     loadSavedData();
-    appearance.load();
   }
 
-  // RESTORE DATA WITHOUT AUTOMATICALLY SAVING
   Future<void> loadSavedData() async {
     try {
-      final localResults =
-          await StorageService.loadResults();
-
-      final localConfig =
-          await StorageService.loadConfig();
+      final localResults = await StorageService.loadResults();
+      final localConfig = await StorageService.loadConfig();
 
       List<MatchResult> finalResults = localResults;
       ScoringConfig finalConfig = localConfig;
 
       try {
-        final cloudResults =
-            await CloudStorageService.loadResults();
-
-        final cloudConfig =
-            await CloudStorageService.loadConfig();
+        final cloudResults = await CloudStorageService.loadResults();
+        final cloudConfig = await CloudStorageService.loadConfig();
 
         if (cloudResults != null) {
           finalResults = cloudResults;
@@ -124,7 +461,6 @@ class _ManualCalculatorScreenState
     }
   }
 
-  // MANUAL SAVE: LOCAL STORAGE + FIREBASE
   Future<void> saveAppData() async {
     if (isSaving) return;
 
@@ -191,13 +527,6 @@ class _ManualCalculatorScreenState
     }
   }
 
-  @override
-  void dispose() {
-    appearance.dispose();
-    super.dispose();
-  }
-
-  // OPEN CUSTOMIZATION
   Future<void> openCustomization() async {
     await Navigator.push(
       context,
@@ -209,17 +538,17 @@ class _ManualCalculatorScreenState
     );
   }
 
-  // OPEN TOURNAMENT MANAGER
   void openTournamentManager() {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => const TournamentScreen(),
+        builder: (_) => TournamentScreen(
+          appearance: appearance,
+        ),
       ),
     );
   }
 
-  // ADD MATCH RESULT
   Future<void> addResult() async {
     final nameController = TextEditingController();
     final killsController = TextEditingController();
@@ -255,9 +584,7 @@ class _ManualCalculatorScreenState
                         50,
                         (index) => DropdownMenuItem(
                           value: index + 1,
-                          child: Text(
-                            'Position ${index + 1}',
-                          ),
+                          child: Text('Position ${index + 1}'),
                         ),
                       ),
                       onChanged: (value) {
@@ -290,14 +617,11 @@ class _ManualCalculatorScreenState
                 FilledButton(
                   onPressed: () {
                     final name = nameController.text.trim();
-
                     final kills = int.tryParse(
                       killsController.text.trim(),
                     );
 
-                    if (name.isEmpty ||
-                        kills == null ||
-                        kills < 0) {
+                    if (name.isEmpty || kills == null || kills < 0) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text(
@@ -329,7 +653,7 @@ class _ManualCalculatorScreenState
     nameController.dispose();
     killsController.dispose();
 
-    if (result != null) {
+    if (result != null && mounted) {
       setState(() {
         results.add(result);
         hasUnsavedChanges = true;
@@ -337,7 +661,6 @@ class _ManualCalculatorScreenState
     }
   }
 
-  // EDIT SCORING RULES
   Future<void> editScoringRules() async {
     final killController = TextEditingController(
       text: config.killPoint.toString(),
@@ -396,23 +719,18 @@ class _ManualCalculatorScreenState
 
                 final points = placementController.text
                     .split(',')
-                    .map(
-                      (value) => int.tryParse(value.trim()),
-                    )
+                    .map((value) => int.tryParse(value.trim()))
                     .toList();
 
                 if (killPoint == null ||
                     killPoint < 0 ||
                     points.length != 10 ||
                     points.any(
-                      (value) =>
-                          value == null || value < 0,
+                      (value) => value == null || value < 0,
                     )) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text(
-                        'Enter valid scoring values.',
-                      ),
+                      content: Text('Enter valid scoring values.'),
                     ),
                   );
                   return;
@@ -443,7 +761,6 @@ class _ManualCalculatorScreenState
     placementController.dispose();
   }
 
-  // TOURNAMENT HEADER
   Widget buildTournamentHeader() {
     final logo = appearance.logoPath;
 
@@ -482,7 +799,6 @@ class _ManualCalculatorScreenState
     );
   }
 
-  // TABLE CELL
   Widget tableCell(
     String value,
     double width, {
@@ -511,15 +827,12 @@ class _ManualCalculatorScreenState
         style: TextStyle(
           color: foreground ?? Color(appearance.textColor),
           fontSize: 12,
-          fontWeight: bold
-              ? FontWeight.w900
-              : FontWeight.w600,
+          fontWeight: bold ? FontWeight.w900 : FontWeight.w600,
         ),
       ),
     );
   }
 
-  // LEADERBOARD
   Widget buildLeaderboard(List<TeamStanding> standings) {
     const widths = [
       55.0,
@@ -583,8 +896,7 @@ class _ManualCalculatorScreenState
                 const SizedBox(height: 3),
                 ...List.generate(rowCount, (index) {
                   final hasTeam = index < standings.length;
-                  final team =
-                      hasTeam ? standings[index] : null;
+                  final team = hasTeam ? standings[index] : null;
 
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 3),
@@ -605,9 +917,7 @@ class _ManualCalculatorScreenState
                           bold: true,
                         ),
                         tableCell(
-                          hasTeam
-                              ? '${team!.placementPoints}'
-                              : '—',
+                          hasTeam ? '${team!.placementPoints}' : '—',
                           widths[2],
                           background: Color(appearance.rowColor)
                               .withOpacity(0.88),
@@ -636,7 +946,6 @@ class _ManualCalculatorScreenState
     );
   }
 
-  // MATCH HISTORY
   Widget buildMatchHistory() {
     if (results.isEmpty) {
       return const Padding(
@@ -679,7 +988,6 @@ class _ManualCalculatorScreenState
     );
   }
 
-  // MAIN SCREEN
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
@@ -701,28 +1009,24 @@ class _ManualCalculatorScreenState
       builder: (context, child) {
         return Scaffold(
           backgroundColor: const Color(0xFF090E18),
-
           appBar: AppBar(
             backgroundColor: const Color(0xFF090E18),
             foregroundColor: Colors.white,
             title: const Text(
-              'ANUDEEP',
+              'ANUDEEP MANUAL',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             actions: [
-              // TOURNAMENT MANAGER BUTTON
               IconButton(
                 onPressed: openTournamentManager,
                 icon: const Icon(Icons.emoji_events),
                 tooltip: 'Tournament Manager',
               ),
-
               IconButton(
                 onPressed: openCustomization,
                 icon: const Icon(Icons.palette_outlined),
                 tooltip: 'Customize Leaderboard',
               ),
-
               IconButton(
                 onPressed: editScoringRules,
                 icon: const Icon(Icons.settings),
@@ -730,20 +1034,16 @@ class _ManualCalculatorScreenState
               ),
             ],
           ),
-
           floatingActionButton: FloatingActionButton.extended(
             onPressed: addResult,
             icon: const Icon(Icons.add),
             label: const Text('Add Result'),
           ),
-
           body: ListView(
             padding: const EdgeInsets.all(12),
             children: [
               buildLeaderboard(standings),
-
               const SizedBox(height: 22),
-
               const Text(
                 'SCORING SETTINGS',
                 style: TextStyle(
@@ -752,9 +1052,7 @@ class _ManualCalculatorScreenState
                   fontWeight: FontWeight.bold,
                 ),
               ),
-
               const SizedBox(height: 8),
-
               Wrap(
                 spacing: 8,
                 children: [
@@ -772,9 +1070,7 @@ class _ManualCalculatorScreenState
                   ),
                 ],
               ),
-
               const SizedBox(height: 22),
-
               const Text(
                 'MATCH HISTORY',
                 style: TextStyle(
@@ -783,15 +1079,11 @@ class _ManualCalculatorScreenState
                   fontWeight: FontWeight.bold,
                 ),
               ),
-
               const SizedBox(height: 8),
-
               buildMatchHistory(),
-
               const SizedBox(height: 90),
             ],
           ),
-
           bottomNavigationBar: SafeArea(
             child: Container(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
@@ -828,7 +1120,6 @@ class _ManualCalculatorScreenState
                         ),
                       ),
                     ),
-
                   SizedBox(
                     width: double.infinity,
                     height: 50,
@@ -858,6 +1149,244 @@ class _ManualCalculatorScreenState
           ),
         );
       },
+    );
+  }
+}
+
+// ============================================================
+// AUTOMATED CALCULATOR
+// ============================================================
+
+class AutomatedScreen extends StatelessWidget {
+  const AutomatedScreen({super.key});
+
+  Widget featureCard({
+    required IconData icon,
+    required String title,
+    required String description,
+  }) {
+    return Card(
+      color: const Color(0xFF121B2A),
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(14),
+        leading: Icon(
+          icon,
+          color: const Color(0xFF22D3EE),
+          size: 30,
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Text(
+            description,
+            style: const TextStyle(color: Colors.white60),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF090E18),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF090E18),
+        title: const Text(
+          'AUTOMATED CALCULATOR',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Icon(
+            Icons.auto_awesome,
+            color: Color(0xFF22D3EE),
+            size: 60,
+          ),
+          const SizedBox(height: 15),
+          const Text(
+            'AI RESULT PROCESSING',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w900,
+              fontSize: 22,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'The automated calculator workspace.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white60),
+          ),
+          const SizedBox(height: 25),
+          featureCard(
+            icon: Icons.image_outlined,
+            title: 'Screenshot Result Reading',
+            description:
+                'Upload match result screenshots for text extraction.',
+          ),
+          featureCard(
+            icon: Icons.groups_outlined,
+            title: 'Team and Player List',
+            description:
+                'Prepare team and player information for result matching.',
+          ),
+          featureCard(
+            icon: Icons.psychology_outlined,
+            title: 'AI Result Verification',
+            description:
+                'Review extracted information before calculating points.',
+          ),
+          featureCard(
+            icon: Icons.calculate_outlined,
+            title: 'Automatic Point Calculation',
+            description:
+                'Calculate placement points, kill points and total points.',
+          ),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.orange.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: Colors.orangeAccent.withOpacity(0.5),
+              ),
+            ),
+            child: const Text(
+              'Automated OCR and AI processing are not connected yet. '
+              'This screen is the workspace for that next development '
+              'step; it does not currently read screenshots.',
+              style: TextStyle(
+                color: Colors.orangeAccent,
+                height: 1.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// SETTINGS
+// ============================================================
+
+class SettingsScreen extends StatelessWidget {
+  final VoidCallback onCustomize;
+  final VoidCallback onOpenTournaments;
+
+  const SettingsScreen({
+    super.key,
+    required this.onCustomize,
+    required this.onOpenTournaments,
+  });
+
+  Widget settingsTile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return Card(
+      color: const Color(0xFF121B2A),
+      child: ListTile(
+        onTap: onTap,
+        leading: Icon(
+          icon,
+          color: const Color(0xFF22D3EE),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(color: Colors.white60),
+        ),
+        trailing: const Icon(
+          Icons.arrow_forward_ios,
+          size: 16,
+          color: Colors.white54,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF090E18),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF090E18),
+        title: const Text(
+          'SETTINGS',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text(
+            'APP CUSTOMIZATION',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.5,
+            ),
+          ),
+          const SizedBox(height: 12),
+          settingsTile(
+            icon: Icons.palette_outlined,
+            title: 'Themes and Appearance',
+            subtitle: 'Change colors and leaderboard themes',
+            onTap: onCustomize,
+          ),
+          settingsTile(
+            icon: Icons.image_outlined,
+            title: 'Backgrounds and Logo',
+            subtitle: 'Manage leaderboard backgrounds and logo',
+            onTap: onCustomize,
+          ),
+          const SizedBox(height: 24),
+          const Text(
+            'TOURNAMENT MANAGEMENT',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.5,
+            ),
+          ),
+          const SizedBox(height: 12),
+          settingsTile(
+            icon: Icons.emoji_events_outlined,
+            title: 'Tournament Manager',
+            subtitle: 'Create, edit and manage tournaments',
+            onTap: onOpenTournaments,
+          ),
+          const SizedBox(height: 25),
+          const Center(
+            child: Text(
+              'ANUDEEP ESPORTS',
+              style: TextStyle(
+                color: Colors.white38,
+                letterSpacing: 2,
+                fontSize: 11,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
