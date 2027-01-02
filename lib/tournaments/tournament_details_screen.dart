@@ -220,10 +220,12 @@ class _TournamentDetailsScreenState
     if (updated == null) return;
 
     try {
-      await TournamentService.saveConfig(
         widget.tournament.id,
-        updated,
-      );
+  updated,
+);await TournamentService.saveConfig(
+    tournamentId: widget.tournament.id,
+    config: updated,
+   );
 
       if (!mounted) return;
 
@@ -262,10 +264,12 @@ class _TournamentDetailsScreenState
     if (confirm != true) return;
 
     try {
-      await MatchService.delete(
         widget.tournament.id,
-        match.id,
-      );
+  match.id,
+);await MatchService.delete(
+    tournamentId: widget.tournament.id,
+    matchId: match.id,
+   );
 
       await loadTournamentData();
 
